@@ -33,6 +33,10 @@ class RoleResponse(BaseModel):
     is_active: bool
     created_at: datetime
     updated_at: datetime
+    is_system: bool
+    
+    clinic_id: Optional[int] = None
+    
 
     model_config = {
             "from_attributes": True

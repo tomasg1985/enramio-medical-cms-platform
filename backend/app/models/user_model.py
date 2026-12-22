@@ -14,6 +14,7 @@ if TYPE_CHECKING:
     from app.models.audit_logs_model import AuditLog
     from app.models.system_logs_model import SystemLog
     from app.models.user_credential_model import UserCredential
+    from app.models.user_clinic_role_model import UserClinicRole
 
 class User(Base):
     __tablename__ = "users"
@@ -52,5 +53,9 @@ class User(Base):
     )
 
     user_credential: Mapped["UserCredential"] = relationship(
+        back_populates="user"
+    )
+    
+    clinic_role_assignments: Mapped[list["UserClinicRole"]] = relationship(
         back_populates="user"
     )

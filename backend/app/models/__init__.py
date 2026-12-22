@@ -38,3 +38,4 @@ from app.models.module_model import Module
 from app.models.audit_logs_model import AuditLog
 from app.models.system_logs_model import SystemLog
 from app.models.user_credential_model import UserCredential
+from app.models.user_clinic_role_model import UserClinicRole

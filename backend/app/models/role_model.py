@@ -2,6 +2,7 @@ from typing import TYPE_CHECKING
 
 from datetime import datetime
 
+from sqlalchemy import ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -12,6 +13,7 @@ if TYPE_CHECKING:
     from app.models.clinic_model import Clinic
     from app.models.user_model import User
     from app.models.permission_model import Permission
+    from app.models.user_clinic_role_model import UserClinicRole
 
 
 class Role(Base):
@@ -32,4 +34,22 @@ class Role(Base):
     permissions: Mapped[list["Permission"]] = relationship(
         secondary="role_permissions",
         back_populates="roles"
+    )
+    
+    clinic_id: Mapped[int | None] = mapped_column(
+    ForeignKey("clinics.id"),
+    nullable=True,
+    )
+
+    is_system: Mapped[bool] = mapped_column(
+        default=False,
+        nullable=False,
+    )
+
+    clinic: Mapped["Clinic | None"] = relationship(
+        back_populates="custom_roles"
+    )
+
+    user_assignments: Mapped[list["UserClinicRole"]] = relationship(
+        back_populates="role"
     )

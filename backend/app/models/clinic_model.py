@@ -19,6 +19,8 @@ if TYPE_CHECKING:
     from app.models.tenant_model import Tenant
     from app.models.audit_logs_model import AuditLog
     from app.models.system_logs_model import SystemLog
+    from app.models.user_clinic_role_model import UserClinicRole
+    from app.models.role_model import Role
 
 class Clinic(Base):
     __tablename__ = "clinics"
@@ -84,5 +86,13 @@ class Clinic(Base):
     )
     
     system_logs: Mapped[list["SystemLog"]] = relationship(
+        back_populates="clinic"
+    )
+    
+    custom_roles: Mapped[list["Role"]] = relationship(
+        back_populates="clinic"
+    )
+
+    user_role_assignments: Mapped[list["UserClinicRole"]] = relationship(
         back_populates="clinic"
     )
