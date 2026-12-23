@@ -28,6 +28,9 @@ def create_user_clinic(
     if user is None:
         return None
     
+    if not user.is_active:
+        raise ValueError("No se puede asociar un usuario inactivo a una clínica") 
+    
     clinic = clinic_repository.get_by_id(
         db=db,
         clinic_id=clinic_id

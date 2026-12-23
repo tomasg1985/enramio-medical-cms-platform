@@ -136,3 +136,24 @@ class ClinicModuleNotFoundException(Exception):
 
 class ClinicModuleAlreadyExistsException(Exception):
     pass
+
+class UserNotFoundError(Exception):
+    pass
+
+class UserInactiveError(Exception):
+    pass
+
+class RoleNotFoundError(Exception):
+    pass
+
+class RoleInactiveError(Exception):
+    pass
+
+class UserClinicRoleAlreadyAssociatedError(Exception):
+    pass
+
+class UserClinicRoleNotFoundError(Exception):
+    pass
+
+class UserClinicNotFoundError(Exception):
+    pass
