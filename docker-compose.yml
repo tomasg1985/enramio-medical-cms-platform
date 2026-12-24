@@ -36,3 +36,5 @@ services:
 
 volumes:
   postgres_data:
+    external: true
+    name: medical-cms-platform_postgres_data

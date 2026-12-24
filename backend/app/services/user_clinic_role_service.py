@@ -9,7 +9,7 @@ from app.repositories.user_repository import UserRepository
 from app.repositories.clinic_repository import ClinicRepository
 from app.repositories.role_repository import RoleRepository
 
-from app.core.exceptions import (UserNotFoundError, UserInactiveError, ClinicNotFoundError,UserClinicNotFoundError, RoleNotFoundError, RoleInactiveError, RoleNotAuthorizedError,UserClinicRoleAlreadyAssociatedError
+from app.core.exceptions import (UserNotFoundError, UserInactiveError, ClinicNotFoundError,UserClinicNotFoundError, RoleNotFoundError, RoleInactiveError, RoleNotAuthorizedError,UserClinicRoleAlreadyAssociatedError, UserClinicRoleNotFoundError
 )
 
 
@@ -153,4 +153,43 @@ def get_clinic_user_roles(
     return user_clinic_role_repository.get_by_clinic(
         db=db,
         clinic_id=clinic_id
+    )
+
+
+def delete_user_clinic_role(
+    db: Session,
+    user_id: int,
+    clinic_id: int,
+    role_id: int
+) -> bool:
+
+    user = user_repository.get_by_id(
+        db=db,
+        user_id=user_id
+    )
+
+    if user is None:
+        raise UserNotFoundError()
+
+    clinic = clinic_repository.get_by_id(
+        db=db,
+        clinic_id=clinic_id
+    )
+
+    if clinic is None:
+        raise ClinicNotFoundError()
+
+    user_clinic_role = user_clinic_role_repository.get_by_user_clinic_role(
+        db=db,
+        user_id=user_id,
+        clinic_id=clinic_id,
+        role_id=role_id
+    )
+
+    if user_clinic_role is None:
+        raise UserClinicRoleNotFoundError()
+
+    return user_clinic_role_repository.delete(
+        db=db,
+        user_clinic_role=user_clinic_role
     )

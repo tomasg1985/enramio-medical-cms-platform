@@ -8,11 +8,8 @@ from app.models.user_model import User
 from app.repositories.user_repository import UserRepository
 from app.security.jwt_handler import decode_access_token
 
-
-# Permite recibir el token mediante Authorization: Bearer.
 security = HTTPBearer(auto_error=False)
 
-# Instancia del repositorio de usuarios.
 user_repository = UserRepository()
 
 
@@ -24,7 +21,6 @@ def get_current_user(
     Obtiene el usuario autenticado a partir de un JWT válido.
     """
 
-    # Verificar que se haya enviado un token.
     if credentials is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -32,7 +28,6 @@ def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    # Validar el JWT.
     payload = decode_access_token(credentials.credentials)
 
     if payload is None:
@@ -42,7 +37,6 @@ def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    # Obtener el identificador del usuario.
     subject = payload.get("sub")
 
     try:
@@ -54,7 +48,6 @@ def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    # Buscar el usuario en la base de datos.
     user = user_repository.get_by_id(
         db=db,
         user_id=user_id,

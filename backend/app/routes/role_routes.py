@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.schemas.role_schema import RoleCreate, RoleResponse, RoleUpdate
-from app.services.role_service import create_role, get_role, get_roles, update_role, delete_role
+from app.services.role_service import create_role, get_role, get_roles, update_role, deactivate_role
 
 
 router = APIRouter(
@@ -20,7 +20,8 @@ def create_role_endpoint(
     role = create_role(
         db=db,
         name=role_data.name,
-        description=role_data.description
+        description=role_data.description,
+        clinic_id=role_data.clinic_id
     )
     
     return role
@@ -103,16 +104,16 @@ def update_role_endpoint(
         }
     },
 )
-def delete_role_endpoint(
+def deactivate_role_endpoint(
     role_id: int,
     db: Session = Depends(get_db),
 ):
-    deleted = delete_role(
+    deactivated = deactivate_role(
         db=db,
         role_id=role_id,
     )
     
-    if not deleted:
+    if not deactivated:
         raise HTTPException(
             status_code=404,
             detail="No se encontró ningún rol de usuario",

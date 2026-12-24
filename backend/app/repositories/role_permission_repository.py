@@ -23,6 +23,21 @@ class RolePermissionRepository:
             raise
 
 
+    def get_by_role(
+        self,
+        db: Session,
+        role_id: int
+    ) -> list[RolePermission]:
+
+        statement = select(RolePermission).where(
+            RolePermission.role_id == role_id
+        )
+
+        result = db.execute(statement)
+
+        return result.scalars().all()
+
+
     def get_by_role_and_permission(
         self, 
         db: Session,
