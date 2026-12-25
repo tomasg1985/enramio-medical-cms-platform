@@ -1,14 +1,11 @@
-from pydantic import BaseModel
-
-class UserRoleCreate(BaseModel):
-    user_id: int
-    role_id: int
+from pydantic import BaseModel, ConfigDict
 
 
 class UserRoleResponse(BaseModel):
+
+    model_config = ConfigDict(
+        from_attributes=True
+    )
+
     user_id: int
     role_id: int
-    
-    model_config = {
-        "from_attributes": True
-    }

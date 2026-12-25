@@ -3,12 +3,26 @@ from sqlalchemy.orm import Session
 
 from app.models.role_permission_model import RolePermission
 
-from app.repositories.role_permission_repository import RolePermissionRepository
+from app.repositories.role_permission_repository import (
+    RolePermissionRepository,
+)
 from app.repositories.role_repository import RoleRepository
 from app.repositories.permission_repository import PermissionRepository
 from app.repositories.clinic_repository import ClinicRepository
 
-from app.core.exceptions import RolePermissionAlreadyAssociatedError
+from app.schemas.audit_logs_schema import AuditLogCreate
+
+from app.services.audit_log_service import create_audit_log
+
+from app.core.exceptions import (
+    ClinicNotFoundError,
+    RoleNotFoundError,
+    RoleNotAuthorizedError,
+    RolePermissionAlreadyAssociatedError,
+    RolePermissionNotFoundError,
+    PermissionNotFoundError,
+    PermissionInactiveError,
+)
 
 
 role_permission_repository = RolePermissionRepository()
@@ -17,20 +31,16 @@ permission_repository = PermissionRepository()
 clinic_repository = ClinicRepository()
 
 
-def create_role_permission(
+RESERVED_CLINIC_PERMISSIONS = {
+    ("clinic", "manage"),
+}
+
+
+def _get_role_for_clinic(
     db: Session,
     role_id: int,
-    permission_id: int,
     clinic_id: int,
-) -> RolePermission | None:
-
-    role = role_repository.get_by_id(
-        db=db,
-        role_id=role_id,
-    )
-
-    if role is None:
-        return None
+):
 
     clinic = clinic_repository.get_by_id(
         db=db,
@@ -38,100 +48,165 @@ def create_role_permission(
     )
 
     if clinic is None:
-        return None
+        raise ClinicNotFoundError()
 
-    if role.is_system:
-        raise ValueError(
-            "No se pueden modificar los permisos de un rol del sistema."
-        )
-
-    if role.clinic_id is None:
-        raise ValueError(
-            "Un rol personalizado debe pertenecer a una clínica."
-        )
-
-    if role.clinic_id != clinic_id:
-        raise ValueError(
-            "El rol no pertenece a la clínica indicada."
-        )
-
-    if not role.is_active:
-        raise ValueError(
-            "No se pueden modificar los permisos de un rol inactivo."
-        )
-
-    permission = permission_repository.get_by_id(
+    role = role_repository.get_by_id(
         db=db,
-        permission_id=permission_id,
+        role_id=role_id,
     )
 
-    if permission is None:
-        return None
+    if role is None:
+        raise RoleNotFoundError()
 
-    existing_association = (
-        role_permission_repository.get_by_role_and_permission(
+    is_system_role = (
+        role.is_system is True
+        and role.clinic_id is None
+    )
+
+    is_custom_role = (
+        role.is_system is False
+        and role.clinic_id == clinic_id
+    )
+
+    if not (is_system_role or is_custom_role):
+        raise RoleNotAuthorizedError()
+
+    return clinic, role
+
+
+def _validate_role_modification(
+    role,
+) -> None:
+
+    if role.is_system:
+        raise RoleNotAuthorizedError()
+
+
+def _validate_permission_assignment(
+    permission,
+) -> None:
+
+    permission_key = (
+        permission.resource.strip().lower(),
+        permission.action.strip().lower(),
+    )
+
+    if permission_key in RESERVED_CLINIC_PERMISSIONS:
+        raise RoleNotAuthorizedError()
+
+
+def _create_role_permission_audit_log(
+    db: Session,
+    action: str,
+    role_permission: RolePermission,
+    clinic,
+    actor_user_id: int,
+) -> None:
+
+    create_audit_log(
+        db=db,
+        audit_log_data=AuditLogCreate(
+            action=action,
+            resource_type="role_permission",
+            resource_id=(
+                f"{role_permission.role_id}:"
+                f"{role_permission.permission_id}"
+            ),
+            outcome="success",
+            tenant_id=clinic.tenant_id,
+            clinic_id=clinic.id,
+            actor_user_id=actor_user_id,
+            metadata_={
+                "role_id": role_permission.role_id,
+                "permission_id": role_permission.permission_id,
+            },
+        ),
+    )
+
+
+def create_role_permission(
+    db: Session,
+    role_id: int,
+    permission_id: int,
+    clinic_id: int,
+    actor_user_id: int,
+) -> RolePermission:
+
+    try:
+        clinic, role = _get_role_for_clinic(
             db=db,
+            role_id=role_id,
+            clinic_id=clinic_id,
+        )
+
+        _validate_role_modification(
+            role=role,
+        )
+
+        permission = permission_repository.get_by_id(
+            db=db,
+            permission_id=permission_id,
+        )
+
+        if permission is None:
+            raise PermissionNotFoundError()
+
+        if not permission.is_active:
+            raise PermissionInactiveError()
+
+        _validate_permission_assignment(
+            permission=permission,
+        )
+
+        existing = (
+            role_permission_repository.get_by_role_and_permission(
+                db=db,
+                role_id=role_id,
+                permission_id=permission_id,
+            )
+        )
+
+        if existing is not None:
+            raise RolePermissionAlreadyAssociatedError()
+
+        role_permission = RolePermission(
             role_id=role_id,
             permission_id=permission_id,
         )
-    )
 
-    if existing_association is not None:
-        raise RolePermissionAlreadyAssociatedError()
+        result = role_permission_repository.create(
+            db=db,
+            role_permission=role_permission,
+        )
 
-    role_permission = RolePermission(
-        role_id=role_id,
-        permission_id=permission_id,
-    )
+        _create_role_permission_audit_log(
+            db=db,
+            action="role_permission.create",
+            role_permission=result,
+            clinic=clinic,
+            actor_user_id=actor_user_id,
+        )
 
-    return role_permission_repository.create_role_permission(
-        db=db,
-        role_permission=role_permission,
-    )
+        db.commit()
+
+        return result
+
+    except Exception:
+        db.rollback()
+        raise
 
 
 def get_role_permissions(
     db: Session,
     role_id: int,
     clinic_id: int,
-) -> list[RolePermission] | None:
+) -> list[RolePermission]:
 
-    role = role_repository.get_by_id(
+    _get_role_for_clinic(
         db=db,
         role_id=role_id,
-    )
-
-    if role is None:
-        return None
-
-    clinic = clinic_repository.get_by_id(
-        db=db,
         clinic_id=clinic_id,
     )
-
-    if clinic is None:
-        return None
-
-    if role.is_system:
-        if role.clinic_id is not None:
-            raise ValueError(
-                "Un rol del sistema no puede pertenecer a una clínica."
-            )
-
-        return role_permission_repository.get_by_role(
-            db=db,
-            role_id=role_id,
-        )
-
-    if role.clinic_id is None:
-        raise ValueError(
-            "Un rol personalizado debe pertenecer a una clínica."
-        )
-
-    if role.clinic_id != clinic_id:
-        raise ValueError(
-            "El rol no pertenece a la clínica indicada."
-        )
 
     return role_permission_repository.get_by_role(
         db=db,
@@ -144,56 +219,51 @@ def delete_role_permission(
     role_id: int,
     permission_id: int,
     clinic_id: int,
+    actor_user_id: int,
 ) -> bool:
 
-    role = role_repository.get_by_id(
-        db=db,
-        role_id=role_id,
-    )
-
-    if role is None:
-        return False
-
-    clinic = clinic_repository.get_by_id(
-        db=db,
-        clinic_id=clinic_id,
-    )
-
-    if clinic is None:
-        return False
-
-    if role.is_system:
-        raise ValueError(
-            "No se pueden modificar los permisos de un rol del sistema."
-        )
-
-    if role.clinic_id is None:
-        raise ValueError(
-            "Un rol personalizado debe pertenecer a una clínica."
-        )
-
-    if role.clinic_id != clinic_id:
-        raise ValueError(
-            "El rol no pertenece a la clínica indicada."
-        )
-
-    if not role.is_active:
-        raise ValueError(
-            "No se pueden modificar los permisos de un rol inactivo."
-        )
-
-    role_permission = (
-        role_permission_repository.get_by_role_and_permission(
+    try:
+        clinic, role = _get_role_for_clinic(
             db=db,
             role_id=role_id,
-            permission_id=permission_id,
+            clinic_id=clinic_id,
         )
-    )
 
-    if role_permission is None:
-        return False
+        _validate_role_modification(
+            role=role,
+        )
 
-    return role_permission_repository.delete(
-        db=db,
-        role_permission_data=role_permission,
-    )
+        association = (
+            role_permission_repository.get_by_role_and_permission(
+                db=db,
+                role_id=role_id,
+                permission_id=permission_id,
+            )
+        )
+
+        if association is None:
+            raise RolePermissionNotFoundError()
+
+        result = role_permission_repository.delete(
+            db=db,
+            role_permission_data=association,
+        )
+
+        if not result:
+            raise RolePermissionNotFoundError()
+
+        _create_role_permission_audit_log(
+            db=db,
+            action="role_permission.delete",
+            role_permission=association,
+            clinic=clinic,
+            actor_user_id=actor_user_id,
+        )
+
+        db.commit()
+
+        return True
+
+    except Exception:
+        db.rollback()
+        raise

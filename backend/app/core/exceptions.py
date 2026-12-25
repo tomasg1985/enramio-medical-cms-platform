@@ -103,9 +103,6 @@ class PrescriptionItemNotFoundException(Exception):
 class MedicationNotFoundException(Exception):
     pass
 
-class MedicationNotFoundException(Exception):
-    pass
-
 class MedicationPresentationNotFoundException(Exception):
     pass
 
@@ -156,4 +153,20 @@ class UserClinicRoleNotFoundError(Exception):
     pass
 
 class UserClinicNotFoundError(Exception):
+    pass
+
+class PermissionNotFoundError(Exception):
+    pass
+
+class PermissionInactiveError(Exception):
+    pass
+
+
+class RolePermissionNotFoundError(Exception):
+    pass
+
+class PermissionAlreadyExistsError(Exception):
+    pass
+
+class LastClinicGeneralAdminError(Exception):
     pass

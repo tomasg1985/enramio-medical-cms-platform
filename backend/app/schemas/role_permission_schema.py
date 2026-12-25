@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 class RolePermissionCreate(BaseModel):
     role_id: int
@@ -8,7 +8,7 @@ class RolePermissionCreate(BaseModel):
 class RolePermissionResponse(BaseModel):
     role_id: int
     permission_id: int
-    
-    model_config = {
-        "from_attributes": True
-    }
+
+    model_config = ConfigDict(
+        from_attributes=True
+    )

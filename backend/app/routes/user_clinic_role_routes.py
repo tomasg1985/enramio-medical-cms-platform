@@ -1,11 +1,10 @@
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 
 from app.schemas.user_clinic_role_schema import (
-    UserClinicRoleCreate,
     UserClinicRoleResponse,
 )
 
@@ -26,7 +25,10 @@ from app.core.exceptions import (
     RoleNotAuthorizedError,
     UserClinicRoleAlreadyAssociatedError,
     UserClinicRoleNotFoundError,
+    LastClinicGeneralAdminError,
 )
+
+from app.security.dependencies import require_clinic_permission
 
 
 router = APIRouter(
@@ -36,73 +38,82 @@ router = APIRouter(
 
 
 @router.post(
-    "/",
+    "/clinics/{clinic_id}/users/{user_id}/roles/{role_id}",
     response_model=UserClinicRoleResponse,
-    status_code=201,
+    status_code=status.HTTP_201_CREATED,
 )
 def create_user_clinic_role_endpoint(
-    user_clinic_role_data: UserClinicRoleCreate,
+    clinic_id: int,
+    user_id: int,
+    role_id: int,
     db: Session = Depends(get_db),
+    current_user=Depends(
+        require_clinic_permission(
+            resource="user_clinic_role",
+            action="create",
+        )
+    ),
 ):
     try:
         user_clinic_role = create_user_clinic_role(
             db=db,
-            user_id=user_clinic_role_data.user_id,
-            clinic_id=user_clinic_role_data.clinic_id,
-            role_id=user_clinic_role_data.role_id,
+            user_id=user_id,
+            clinic_id=clinic_id,
+            role_id=role_id,
+            actor_user_id=current_user.id,
         )
 
     except UserNotFoundError:
         raise HTTPException(
-            status_code=404,
+            status_code=status.HTTP_404_NOT_FOUND,
             detail="No se encontró el usuario indicado.",
         )
 
     except UserInactiveError:
         raise HTTPException(
-            status_code=409,
+            status_code=status.HTTP_409_CONFLICT,
             detail="No se puede asignar un rol a un usuario inactivo.",
         )
 
     except ClinicNotFoundError:
         raise HTTPException(
-            status_code=404,
+            status_code=status.HTTP_404_NOT_FOUND,
             detail="No se encontró la clínica indicada.",
         )
 
     except UserClinicNotFoundError:
         raise HTTPException(
-            status_code=404,
+            status_code=status.HTTP_404_NOT_FOUND,
             detail="El usuario no está asociado a esta clínica.",
         )
 
     except RoleNotFoundError:
         raise HTTPException(
-            status_code=404,
+            status_code=status.HTTP_404_NOT_FOUND,
             detail="No se encontró el rol indicado.",
         )
 
     except RoleInactiveError:
         raise HTTPException(
-            status_code=409,
+            status_code=status.HTTP_409_CONFLICT,
             detail="No se puede asignar un rol inactivo.",
         )
 
     except RoleNotAuthorizedError:
         raise HTTPException(
-            status_code=403,
+            status_code=status.HTTP_403_FORBIDDEN,
             detail="El rol no puede asignarse en esta clínica.",
         )
 
     except UserClinicRoleAlreadyAssociatedError:
         raise HTTPException(
-            status_code=409,
+            status_code=status.HTTP_409_CONFLICT,
             detail="El usuario ya tiene asignado este rol en la clínica.",
         )
 
     if user_clinic_role is None:
         raise HTTPException(
-            status_code=404,
+            status_code=status.HTTP_404_NOT_FOUND,
             detail="No se pudo completar la asignación.",
         )
 
@@ -117,6 +128,12 @@ def get_user_clinic_roles_endpoint(
     user_id: int,
     clinic_id: int,
     db: Session = Depends(get_db),
+    current_user=Depends(
+        require_clinic_permission(
+            resource="user_clinic_role",
+            action="read",
+        )
+    ),
 ):
     try:
         user_clinic_roles = get_user_clinic_roles(
@@ -127,19 +144,19 @@ def get_user_clinic_roles_endpoint(
 
     except UserNotFoundError:
         raise HTTPException(
-            status_code=404,
+            status_code=status.HTTP_404_NOT_FOUND,
             detail="No se encontró el usuario indicado.",
         )
 
     except ClinicNotFoundError:
         raise HTTPException(
-            status_code=404,
+            status_code=status.HTTP_404_NOT_FOUND,
             detail="No se encontró la clínica indicada.",
         )
 
     except UserClinicNotFoundError:
         raise HTTPException(
-            status_code=404,
+            status_code=status.HTTP_404_NOT_FOUND,
             detail="El usuario no está asociado a esta clínica.",
         )
 
@@ -153,6 +170,12 @@ def get_user_clinic_roles_endpoint(
 def get_clinic_user_roles_endpoint(
     clinic_id: int,
     db: Session = Depends(get_db),
+    current_user=Depends(
+        require_clinic_permission(
+            resource="user_clinic_role",
+            action="read",
+        )
+    ),
 ):
     try:
         user_clinic_roles = get_clinic_user_roles(
@@ -162,7 +185,7 @@ def get_clinic_user_roles_endpoint(
 
     except ClinicNotFoundError:
         raise HTTPException(
-            status_code=404,
+            status_code=status.HTTP_404_NOT_FOUND,
             detail="No se encontró la clínica indicada.",
         )
 
@@ -171,13 +194,19 @@ def get_clinic_user_roles_endpoint(
 
 @router.delete(
     "/users/{user_id}/clinics/{clinic_id}/roles/{role_id}",
-    status_code=204,
+    status_code=status.HTTP_204_NO_CONTENT,
 )
 def delete_user_clinic_role_endpoint(
     user_id: int,
     clinic_id: int,
     role_id: int,
     db: Session = Depends(get_db),
+    current_user=Depends(
+        require_clinic_permission(
+            resource="user_clinic_role",
+            action="delete",
+        )
+    ),
 ):
     try:
         deleted = delete_user_clinic_role(
@@ -185,29 +214,39 @@ def delete_user_clinic_role_endpoint(
             user_id=user_id,
             clinic_id=clinic_id,
             role_id=role_id,
+            actor_user_id=current_user.id,
         )
 
     except UserNotFoundError:
         raise HTTPException(
-            status_code=404,
+            status_code=status.HTTP_404_NOT_FOUND,
             detail="No se encontró el usuario indicado.",
         )
 
     except ClinicNotFoundError:
         raise HTTPException(
-            status_code=404,
+            status_code=status.HTTP_404_NOT_FOUND,
             detail="No se encontró la clínica indicada.",
         )
 
     except UserClinicRoleNotFoundError:
         raise HTTPException(
-            status_code=404,
+            status_code=status.HTTP_404_NOT_FOUND,
             detail="No se encontró la asignación de rol indicada.",
+        )
+
+    except LastClinicGeneralAdminError:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                "No se puede eliminar el último "
+                "Administrador General activo de la clínica."
+            ),
         )
 
     if not deleted:
         raise HTTPException(
-            status_code=404,
+            status_code=status.HTTP_404_NOT_FOUND,
             detail="No se encontró la asignación de rol indicada.",
         )
 

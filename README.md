@@ -4,184 +4,450 @@
 
 ---
 
-# Estado del proyecto
+## Estado del proyecto
 
-> **En desarrollo activo — Backend en construcción**
+**En desarrollo activo — backend del MVP en construcción.**
 
-Medical CMS Platform es una plataforma SaaS orientada inicialmente al mercado argentino para la gestión de clínicas, consultorios y profesionales de la salud.
+Medical CMS Platform está orientado inicialmente al mercado argentino y busca centralizar la gestión administrativa y clínica de múltiples clínicas, consultorios y profesionales de la salud.
 
-El proyecto se desarrolla de forma incremental, priorizando:
+El desarrollo se realiza de forma incremental. Las prioridades son:
 
-- Diseño correcto del modelo de datos.
-- Separación clara de responsabilidades.
-- Arquitectura modular.
-- Escalabilidad y mantenibilidad.
-- Pruebas y verificaciones durante el desarrollo.
-- Documentación de las decisiones técnicas.
-- Aprendizaje aplicado directamente sobre el proyecto.
+- Modelo de dominio y relaciones correctas.
+- Aislamiento multi-clínica (multi-tenant / multi-clinic).
+- Separación de responsabilidades y arquitectura modular.
+- Seguridad, autenticación y autorización.
+- Pruebas automatizadas y validaciones sobre PostgreSQL.
+- Trazabilidad y auditoría de operaciones.
+- Documentación de decisiones técnicas y aprendizaje aplicado.
 
-Actualmente se completó una primera etapa importante del **bloque de modelos de datos** y se comenzó la preparación de la capa de **schemas**, que será seguida por repositories y services.
+Este README describe el estado observado en el snapshot del repositorio de la rama `develop`, commit `a9bba0f` (`chore(infra): migrar entorno Docker y preservar datos de PostgreSQL`, 2026-12-23). La presencia de un modelo, servicio o endpoint en el código no significa por sí sola que el flujo esté terminado, integrado, autorizado o probado de extremo a extremo.
 
----
+## Alcance y criterio de lectura del documento
 
-# Objetivos del proyecto
+Este README consolida el documento descriptivo original con la revisión técnica del repositorio disponible al **24/12/2026**. La información de estado se basa en el snapshot identificado como rama `develop`, commit `a9bba0f`. No implica que el repositorio remoto haya sido actualizado después de ese commit.
 
-Medical CMS Platform busca centralizar la gestión administrativa y clínica de múltiples clínicas y consultorios desde una única plataforma.
+**Prelación:** si una descripción funcional o de arquitectura de la referencia de dominio contradice el estado técnico actual, prevalece el estado técnico actual documentado en las secciones iniciales. Los nombres de entidades y campos de la referencia conservan el vocabulario del diseño compartido; confirmar siempre el código y las migraciones antes de implementar cambios.
 
-Objetivos principales:
+## Objetivos del sistema
 
-- Gestionar múltiples clínicas y consultorios.
-- Administrar profesionales de diferentes especialidades.
-- Gestionar pacientes.
-- Administrar usuarios y acceso al sistema.
-- Implementar roles y permisos mediante RBAC.
-- Gestionar agendas y disponibilidad profesional.
-- Administrar turnos.
-- Incorporar historias clínicas.
-- Gestionar pagos y finanzas.
-- Gestionar inventario e insumos.
-- Incorporar notificaciones.
-- Integrar servicios externos mediante APIs oficiales cuando estén disponibles.
-- Mantener una arquitectura preparada para crecimiento futuro.
+La plataforma contempla, de manera progresiva:
 
-El repositorio también documenta el proceso de desarrollo como material de aprendizaje y referencia técnica.
+- Gestionar múltiples clínicas, consultorios y sucursales.
+- Administrar usuarios, profesionales y especialidades.
+- Gestionar pacientes y sus asociaciones con clínicas.
+- Administrar agendas, disponibilidad y turnos.
+- Incorporar historias clínicas, evoluciones, documentos y estudios.
+- Gestionar prescripciones y medicamentos.
+- Incorporar auditoría y registros del sistema.
+- Gestionar pagos, finanzas e inventario en etapas posteriores.
+- Incorporar notificaciones e integraciones externas mediante APIs oficiales.
+- Evaluar módulos de automatización e inteligencia artificial en fases posteriores.
 
----
-
-# Stack tecnológico actual
-
-## Backend
-
-- **Python**
-- **FastAPI**
-- **SQLAlchemy 2.0**
-- **Psycopg 3**
-- **Pydantic**
-- **Alembic**
-
-## Base de datos
-
-- **PostgreSQL 17**
-
-## Infraestructura
-
-- **Docker**
-- **Docker Compose**
-
-## Frontend
-
-Se encuentra planificado como una aplicación separada utilizando:
-
-- HTML5
-- CSS3
-- JavaScript
-
-No se incorporan cambios de stack sin evaluar previamente su necesidad y compatibilidad con el proyecto.
+El alcance de este repositorio de trabajo es técnico: backend, persistencia, seguridad, pruebas e infraestructura del MVP. Las decisiones de marca, investigación comercial y diseño de pantallas se mantienen separadas.
 
 ---
 
-# Arquitectura actual
+## Stack tecnológico
 
-El backend utiliza una arquitectura modular basada en separación de responsabilidades.
+### Backend
 
-Conceptualmente:
+- Python 3.13.
+- FastAPI.
+- SQLAlchemy 2.x.
+- Psycopg 3.
+- Pydantic 2.
+- Alembic.
+- Pytest.
+- Autenticación propia mediante JWT y hash de credenciales con Argon2id.
+
+### Persistencia e infraestructura
+
+- PostgreSQL 17.
+- Docker.
+- Docker Compose.
+
+### Frontend
+
+La interfaz se mantiene separada del backend. La base prevista es HTML5, CSS3 y JavaScript. El frontend no es actualmente el foco de este espacio técnico.
+
+No incorporar nuevas tecnologías o servicios de infraestructura sin evaluar primero su necesidad, complejidad, compatibilidad y costo de mantenimiento.
+
+---
+
+## Arquitectura backend
+
+Se mantiene una arquitectura modular por capas:
 
 ```text
-Cliente
-   │
-   ▼
+Cliente HTTP
+    │
+    ▼
 Routes / API
-   │
-   ▼
-Schemas
-   │
-   ▼
+    │
+    ▼
+Schemas (Pydantic)
+    │
+    ▼
 Services
-   │
-   ▼
+    │
+    ▼
 Repositories
-   │
-   ▼
-SQLAlchemy Models
-   │
-   ▼
+    │
+    ▼
+Models (SQLAlchemy)
+    │
+    ▼
 PostgreSQL
 ```
 
-Responsabilidades principales:
+Responsabilidades:
 
-### Routes / API
+- **Routes / API:** exponen endpoints, reciben solicitudes, resuelven dependencias y traducen resultados y excepciones a respuestas HTTP.
+- **Schemas:** validan y serializan los datos de entrada y salida.
+- **Services:** contienen reglas de negocio, validaciones de dominio y coordinación de operaciones.
+- **Repositories:** encapsulan consultas y persistencia.
+- **Models:** representan entidades y relaciones de la base de datos.
+- **Security / dependencies:** resuelven autenticación y, cuando se complete, autorización de las solicitudes.
+- **Alembic:** versiona y aplica cambios en el esquema de PostgreSQL.
 
-Reciben las solicitudes HTTP y exponen los endpoints de la aplicación.
-
-### Schemas
-
-Definen la estructura de entrada y salida de datos mediante Pydantic.
-
-### Services
-
-Contendrán la lógica de negocio.
-
-### Repositories
-
-Centralizan las operaciones de acceso a datos.
-
-### Models
-
-Representan las entidades y relaciones de la base de datos mediante SQLAlchemy.
-
-### Alembic
-
-Gestiona las migraciones de estructura de la base de datos.
+Se prioriza código explícito, comprensible y fácil de mantener. No introducir abstracciones genéricas (por ejemplo, repositorios o servicios base) sin una justificación concreta.
 
 ---
 
-# Estado actual del backend
+## Entorno de desarrollo
 
-La aplicación base de FastAPI se encuentra funcionando.
+El entorno de trabajo conocido es Windows 11, Visual Studio Code, PowerShell y un entorno virtual Python ubicado en `backend/.venv`.
 
-Se verificó previamente:
+El repositorio de trabajo actual se denomina `enramio-medical-cms-platform` y la rama de desarrollo es `develop`. La rama estable prevista es `main`.
 
-- Inicio mediante Uvicorn.
-- Conexión con PostgreSQL.
-- Ejecución de consultas mediante SQLAlchemy.
-- Inicialización de tablas.
-- Funcionamiento de Alembic.
-- Organización modular del backend.
+Activación del entorno virtual desde la carpeta `backend`:
 
-El endpoint raíz responde actualmente como API funcional.
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
+
+Inicio local de FastAPI desde `backend`:
+
+```powershell
+python -m uvicorn app.main:app --reload
+```
+
+Si el lanzador `uvicorn` conserva una ruta anterior después de mover o renombrar el proyecto, utilizar `python -m uvicorn` desde el entorno virtual activo. Si el entorno virtual fue movido, recrearlo en la nueva ubicación e instalar las dependencias del proyecto.
+
+La documentación detallada de instalación y configuración se encuentra en `docs/setup/`.
 
 ---
 
-# Base de datos
+## Bases de datos
 
-Base de datos utilizada durante el desarrollo:
+Se deben mantener diferenciadas estas bases:
 
-```text
-medical_cms
-```
+| Base de datos | Uso |
+|---|---|
+| `medical_cms` | Desarrollo local |
+| `medical_cms_test` | Pruebas automatizadas y validación |
 
-Motor:
+Motor: PostgreSQL 17. La conexión se configura mediante variables de entorno y SQLAlchemy con Psycopg 3.
 
-```text
-PostgreSQL 17
-```
+**Reglas de seguridad de datos:**
 
-La conexión se realiza mediante SQLAlchemy utilizando Psycopg 3.
-
-Ejemplo de URL utilizada durante las pruebas:
-
-```text
-postgresql+psycopg://...@localhost:5432/medical_cms
-```
-
-Las credenciales se mantienen fuera del repositorio mediante variables de entorno.
+- Verificar siempre a qué base apunta la configuración antes de ejecutar scripts, pruebas o migraciones.
+- Validar los cambios de esquema primero contra `medical_cms_test`.
+- No ejecutar operaciones destructivas ni migraciones sobre `medical_cms` sin revisar el estado y contar con autorización explícita.
+- No eliminar volúmenes de Docker como método de resolución de problemas.
+- No compartir volcados de bases que puedan contener datos personales o clínicos reales. Para soporte y pruebas, utilizar datos ficticios o anonimizados.
 
 ---
 
-# Modelos implementados
+## Docker y persistencia PostgreSQL
 
-El bloque de modelos actualmente desarrollado incluye las entidades principales y sus relaciones.
+El proyecto utiliza Docker Compose para ejecutar los servicios de PostgreSQL, backend y frontend. En el snapshot revisado, los puertos publicados son:
+
+| Servicio | Puerto local |
+|---|---:|
+| Backend / FastAPI | `8000` |
+| Frontend / Nginx | `8080` |
+| PostgreSQL | `5432` |
+
+### Migración del directorio del proyecto
+
+El directorio local fue renombrado de `medical-cms-platform` a `enramio-medical-cms-platform`. Para evitar crear una base vacía o desconectarse del volumen anterior, la configuración de Compose utiliza el volumen externo existente:
+
+```text
+medical-cms-platform_postgres_data
+```
+
+El contenedor PostgreSQL del proyecto renombrado fue verificado montando ese volumen anterior. También se verificó que PostgreSQL inició correctamente y que existen las bases `medical_cms` y `medical_cms_test`. Esto confirma la continuidad del volumen y la presencia de las bases; no sustituye una verificación funcional de tablas, registros y respaldos.
+
+**No cambiar el nombre, declarar como interno, eliminar ni recrear ese volumen sin un plan de migración y un respaldo verificado.** Antes de modificar `docker-compose.yml`, revisar el volumen efectivo con `docker compose config` y los montajes del contenedor.
+
+Comandos habituales de inspección:
+
+```powershell
+docker compose ps -a
+docker compose logs --tail=50 postgres
+docker compose exec postgres psql -U postgres -d postgres -c "\\l"
+docker volume ls
+```
+
+No utilizar `docker compose down -v`, `docker volume prune` ni comandos equivalentes que puedan eliminar datos persistentes.
+
+---
+
+## Modelos y dominios presentes en el backend
+
+El repositorio contiene modelos y componentes relacionados con los siguientes dominios. La lista indica presencia en el código, no certifica que todos los flujos estén completos.
+
+- Tenants, clínicas, módulos, planes y módulos habilitados por clínica.
+- Usuarios, credenciales y autenticación.
+- Roles, permisos y asignaciones de roles.
+- Pacientes, contactos, asociaciones paciente-clínica y cobertura/planes de seguro.
+- Profesionales, clínicas, especialidades y asociaciones profesionales.
+- Agenda y disponibilidad profesional.
+- Turnos.
+- Historias clínicas, evoluciones, documentos y estudios.
+- Prescripciones, ítems de prescripción, medicamentos, principios activos y presentaciones.
+- Auditoría, registros del sistema y concesiones/alcances de acceso clínico.
+
+Las reglas de negocio específicas deben revisarse por entidad. No asumir que todas las entidades admiten un CRUD genérico ni eliminación física. Los datos clínicos y las operaciones sensibles requieren trazabilidad, reglas de acceso y conservación adecuadas.
+
+---
+
+## Autenticación y seguridad
+
+### Estado implementado
+
+- Autenticación propia mediante JWT.
+- Configuración de algoritmo `HS256`.
+- Tiempo de expiración configurado para el access token: 30 minutos.
+- Verificación de token y tratamiento de credenciales ausentes, inválidas o expiradas.
+- Comprobación de existencia y estado activo del usuario al resolver el usuario autenticado.
+- Hash de credenciales mediante Argon2id.
+- Rutas y servicios relacionados con autenticación y credenciales.
+
+La clave JWT se configura mediante una variable de entorno obligatoria. Nunca incluir secretos reales en el repositorio, documentación, archivos ZIP o mensajes. Si un secreto real fue incluido en un archivo compartido, debe considerarse expuesto y rotarse.
+
+### Lo que todavía no debe considerarse terminado
+
+Autenticar a un usuario no equivale a autorizar sus operaciones. La autorización fina por permisos, rol y clínica debe completarse y verificarse en las rutas protegidas. No asumir que todos los endpoints están protegidos por el mero hecho de que exista `get_current_user`.
+
+También quedan pendientes la revisión integral de dependencias de autorización, la política de acceso entre clínicas y la respuesta consistente para solicitudes no autenticadas o no autorizadas (401/403, y política definida para recursos de otros tenants).
+
+---
+
+## RBAC multi-clínica: decisión de arquitectura
+
+La decisión adoptada es un **modelo híbrido**:
+
+- Roles globales del sistema, compartidos entre clínicas.
+- Roles personalizados, pertenecientes a una clínica concreta.
+- Catálogo de permisos global.
+- Asignaciones de roles de usuario dentro del contexto de una clínica.
+
+### Modelo `Role`
+
+El modelo actual contempla, además de los campos habituales del rol:
+
+- `is_system`: identifica roles globales del sistema.
+- `clinic_id`: permite asociar roles personalizados a una clínica; es nulo para roles globales.
+
+Regla conceptual:
+
+```text
+Rol global:       is_system = true  / clinic_id = null
+Rol de clínica:   is_system = false / clinic_id = ID de la clínica
+```
+
+Los servicios revisados impiden modificar o desactivar roles del sistema y validan el alcance de los roles personalizados.
+
+### `UserClinicRole`
+
+La tabla `user_clinic_roles` relaciona usuario, clínica y rol mediante una clave primaria compuesta:
+
+```text
+(user_id, clinic_id, role_id)
+```
+
+La asociación exige que el usuario pertenezca a la clínica (`user_clinics`) y que el rol sea global o pertenezca a esa clínica. El servicio revisado contempla validaciones de existencia, estado activo, ámbito y duplicados.
+
+### Tablas y compatibilidad
+
+Se mantienen en el código las asociaciones anteriores `user_roles`, `user_clinics` y `role_permissions`. No eliminarlas ni reemplazarlas sin una decisión y migración explícitas. La coexistencia debe resolverse cuidadosamente durante la implementación de autorización.
+
+### Pendientes críticos de RBAC
+
+1. Corregir y alinear las rutas de roles y permisos con las firmas reales de schemas y services.
+2. Definir de dónde se obtiene el contexto de clínica y no confiar en un `clinic_id` arbitrario enviado por el cliente como prueba de autorización.
+3. Completar la protección de endpoints con dependencias de autenticación y autorización.
+4. Crear el catálogo inicial de permisos y roles globales mediante un proceso reproducible de seed/bootstrap.
+5. Añadir pruebas de aislamiento entre clínicas, roles inactivos, duplicados, roles de sistema y permisos insuficientes.
+6. Resolver y verificar las migraciones de base de datos correspondientes al modelo híbrido.
+
+**Inconsistencias detectadas en la revisión estática del snapshot:**
+
+- `role_routes.py` utiliza `clinic_id` en operaciones donde el schema o la llamada al service no coinciden con las firmas disponibles.
+- `role_permission_routes.py` accede a `clinic_id` aunque el schema de creación revisado no lo declara.
+- La migración `420c6cc931ec_add_users_roles_and_permissions.py` crea el esquema RBAC inicial, pero no incorpora `roles.is_system`, `roles.clinic_id` ni la tabla `user_clinic_roles`.
+- No se identificó una migración posterior que cubra esos cambios del modelo híbrido.
+
+Estos puntos requieren corregirse y verificarse antes de considerar operativo el RBAC. No ejecutar una migración improvisada sobre la base de desarrollo.
+
+---
+
+## Migraciones Alembic
+
+Alembic está incorporado y existen migraciones para distintos dominios. La migración `420c6cc931ec_add_users_roles_and_permissions.py` corresponde al bloque inicial de usuarios, roles, permisos y asociaciones previas.
+
+El código actual contiene cambios posteriores en modelos RBAC que todavía deben reconciliarse con el historial de migraciones. Antes de crear o aplicar una migración:
+
+1. Revisar `alembic current` y `alembic heads`.
+2. Revisar el esquema real de `medical_cms` y `medical_cms_test`.
+3. Comparar los modelos SQLAlchemy con las migraciones existentes.
+4. Diseñar la migración faltante sin perder ni recrear datos.
+5. Aplicar y validar primero en `medical_cms_test`.
+6. Documentar el resultado antes de tocar la base de desarrollo.
+
+No utilizar `Base.metadata.create_all()` como sustituto de las migraciones versionadas en un entorno que ya tiene datos.
+
+---
+
+## Pruebas automatizadas
+
+El repositorio contiene pruebas para autenticación, JWT, credenciales, manejo global de excepciones, auditoría, clínicas, pacientes, asociaciones paciente-clínica, tenants y algunos servicios de medicamentos/prescripciones.
+
+En el snapshot revisado no se encontraron módulos de pruebas específicos de RBAC. La existencia de los archivos de prueba no implica que la suite haya sido ejecutada recientemente ni que esté pasando.
+
+Antes de continuar, ejecutar las pruebas de forma controlada contra `medical_cms_test` y registrar el resultado. Nunca apuntar accidentalmente la suite a la base de desarrollo.
+
+---
+
+## Documentación del proyecto
+
+La documentación se organiza dentro de `docs/`:
+
+```text
+docs/
+├── architecture/
+├── decisions/
+├── history/
+├── learning/
+├── product/
+├── project-management/
+├── roadmap/
+├── setup/
+├── sprints/
+├── technical-journal/
+├── glossary.md
+├── project-history.md
+└── README.md
+```
+
+El historial técnico de continuidad se conserva en `docs/history/HANDOFF_completo_actualizado.md`. El diario técnico se encuentra en `docs/technical-journal/`.
+
+Cuando se cierre un bloque de trabajo, documentar contexto, objetivo, decisiones, archivos afectados, cambios, comandos, pruebas, resultados, errores, soluciones, estado y siguiente paso. Mantener sincronizados README, roadmap, historial y diario técnico.
+
+---
+
+## Estado de componentes y trabajo pendiente
+
+| Área | Estado observado | Próximo trabajo |
+|---|---|---|
+| Docker / Compose | Contenedores reconstruidos y servicios iniciados en el entorno revisado | Mantener el volumen PostgreSQL existente y documentar respaldos/restauración |
+| PostgreSQL | Bases `medical_cms` y `medical_cms_test` visibles | Verificar tablas, registros y respaldos; preservar separación desarrollo/pruebas |
+| FastAPI | Aplicación inicia y Swagger fue accesible en la verificación del entorno | Continuar pruebas de integración |
+| SQLAlchemy / modelos | Amplio conjunto de modelos presente | Revisar relaciones, restricciones y coherencia con migraciones |
+| Alembic | Migraciones existentes | Reconciliar cambios recientes de RBAC y verificar ambas bases |
+| JWT | Implementación presente | Revisar integración de seguridad en todas las rutas |
+| Argon2id | Hash de credenciales presente | Mantener pruebas y revisar ciclo de credenciales |
+| RBAC híbrido | Modelos, schemas, repositories, services y routes presentes parcialmente | Corregir contratos, seed, autorización, migración y pruebas |
+| Catálogo de roles/permisos | No se encontró seed/bootstrap en el snapshot | Diseñar catálogo global reproducible |
+| Autorización por clínica | No debe considerarse terminada | Resolver contexto de clínica y aislamiento multi-tenant |
+| Pacientes | Modelos, capas y rutas presentes | Validar flujo integral y permisos |
+| Agenda y turnos | Modelos y componentes presentes | Completar reglas y pruebas de disponibilidad/solapamiento |
+| Historia clínica | Modelos y componentes presentes | Completar flujo, permisos y auditoría |
+| Auditoría | Modelos, rutas y pruebas presentes | Verificar cobertura de operaciones sensibles |
+| Frontend | Fuera del foco actual | Abordar luego de consolidar backend MVP |
+| Finanzas, inventario e integraciones | Etapas futuras | Priorizar según roadmap y alcance MVP |
+
+---
+
+## Próxima secuencia técnica recomendada
+
+1. Revisar y corregir `role_routes.py` y `role_permission_routes.py` en función de los contratos reales de schemas y services.
+2. Definir el origen confiable del contexto de clínica y las reglas de acceso multi-clínica.
+3. Revisar sistemáticamente los routers y aplicar autenticación y autorización donde corresponda.
+4. Comparar modelos, migraciones y esquema real; preparar la migración RBAC faltante y validarla primero en `medical_cms_test`.
+5. Diseñar el seed/bootstrap del catálogo global de permisos y roles.
+6. Incorporar pruebas RBAC y de aislamiento entre clínicas.
+7. Ejecutar la suite de pruebas y registrar resultados.
+8. Actualizar documentación y realizar commit/push cuando el bloque esté revisado.
+9. Continuar con los pendientes del MVP: relaciones, agenda dinámica, pacientes, notas clínicas, auditoría y pruebas.
+
+---
+
+## Metodología de trabajo
+
+El usuario implementa personalmente el código. El acompañamiento técnico sigue este flujo:
+
+1. Explicar el diseño, la responsabilidad de cada capa y las reglas necesarias.
+2. Indicar los cambios puntuales y los archivos involucrados.
+3. El usuario implementa los cambios.
+4. Revisar el código compartido y proponer correcciones concretas.
+5. Ejecutar pruebas y verificar el comportamiento.
+6. Documentar el bloque.
+7. Revisar Git, preparar commit y push.
+
+No entregar archivos completos resueltos ni grandes bloques de código salvo que el usuario lo solicite expresamente. No asumir que una propuesta fue implementada hasta revisar el código o la confirmación del usuario.
+
+---
+
+## Git y seguridad del repositorio
+
+- Rama de trabajo: `develop`.
+- Rama estable prevista: `main`.
+- Último commit del snapshot: `a9bba0f` — `chore(infra): migrar entorno Docker y preservar datos de PostgreSQL`.
+- El repositorio es privado y el software se considera propietario.
+
+Antes de cerrar un bloque, revisar:
+
+```powershell
+git status
+git diff --check
+git diff
+```
+
+No incluir en commits ni archivos compartidos:
+
+- `.env` ni secretos.
+- `.venv` ni entornos virtuales.
+- Dumps de bases de datos con información real o sensible.
+- Cachés, archivos temporales o artefactos locales innecesarios.
+
+El ZIP de snapshot revisado contenía `backend/.env`, `backend/medical_cms_backup.dump`, `.venv` y `.git`. No se reprodujeron los valores del `.env` ni el contenido del dump. Si el `.env` contenía un secreto real o reutilizado, rotarlo. Si el dump contiene datos reales de pacientes, no volver a compartirlo sin anonimización. Para próximos ZIP, excluir esos elementos y adjuntar únicamente el código y la documentación necesarios.
+
+---
+
+## Criterio de finalización de un bloque
+
+Un bloque no se considera terminado solo porque el código esté escrito. Debe verificarse, según corresponda:
+
+- Contratos coherentes entre route, schema, service, repository y model.
+- Reglas de negocio y límites multi-clínica.
+- Migración revisada y aplicada en la base de pruebas.
+- Pruebas automatizadas y resultado registrado.
+- Verificación manual de endpoints cuando corresponda.
+- Documentación actualizada.
+- Diff revisado, commit y push realizados por el usuario.
+
+
+
+---
+
+# Referencia funcional y de dominio
+
+Esta sección conserva el nivel de detalle del README anterior sobre las entidades principales, relaciones, patrones de schemas, estructura y módulos previstos. Debe leerse como **referencia de dominio y diseño**, no como certificación de que cada flujo esté completo o probado. Para conocer el estado real de implementación, prevalecen las secciones de estado del snapshot y de componentes de este documento.
+
+## Entidades principales del dominio
 
 ## Clinic
 
@@ -353,173 +619,7 @@ schedule_availability
 
 ---
 
-# Sistema de usuarios y RBAC
-
-Se incorporó el primer bloque de control de acceso basado en **RBAC (Role-Based Access Control)**.
-
-La decisión actual es separar:
-
-```text
-User
-    ↓
-Cuenta / acceso al sistema
-```
-
-de:
-
-```text
-Patient
-Professional
-    ↓
-Datos clínicos o profesionales
-```
-
-Esto permite que la identidad de acceso no sea responsable de almacenar directamente la información clínica o profesional.
-
----
-
-# User
-
-Representa una cuenta de usuario del sistema.
-
-Campos actuales:
-
-- `id`
-- `email`
-- `is_active`
-- `created_at`
-- `updated_at`
-
-Tabla:
-
-```text
-users
-```
-
-Relaciones actuales:
-
-- Professional — uno a uno.
-- Patient — uno a uno.
-- Clinic — muchos a muchos.
-- Role — muchos a muchos.
-
-> La autenticación completa todavía no está implementada.
-
----
-
-# Role
-
-Representa un rol dentro del sistema.
-
-Campos:
-
-- `id`
-- `name`
-- `description`
-- `is_active`
-- `created_at`
-- `updated_at`
-
-Tabla:
-
-```text
-roles
-```
-
-Relaciones:
-
-- Users — muchos a muchos.
-- Permissions — muchos a muchos.
-
----
-
-# Permission
-
-Representa un permiso específico.
-
-Campos:
-
-- `id`
-- `name`
-- `description`
-- `resource`
-- `action`
-- `is_active`
-- `created_at`
-- `updated_at`
-
-Tabla:
-
-```text
-permissions
-```
-
-Relaciones:
-
-- Roles — muchos a muchos.
-
----
-
-# Tablas intermedias RBAC
-
-## user_roles
-
-Relaciona usuarios con roles.
-
-Clave primaria compuesta:
-
-```text
-user_id
-role_id
-```
-
-Relación:
-
-```text
-User N ─── N Role
-```
-
----
-
-## role_permissions
-
-Relaciona roles con permisos.
-
-Clave primaria compuesta:
-
-```text
-role_id
-permission_id
-```
-
-Relación:
-
-```text
-Role N ─── N Permission
-```
-
----
-
-## user_clinics
-
-Relaciona usuarios con clínicas.
-
-Clave primaria compuesta:
-
-```text
-user_id
-clinic_id
-```
-
-Relación:
-
-```text
-User N ─── N Clinic
-```
-
-Esto permite que una cuenta pueda tener acceso a múltiples clínicas.
-
----
+## Relaciones principales del modelo
 
 # Relaciones principales
 
@@ -554,234 +654,21 @@ Las relaciones y cardinalidades fueron revisadas antes de continuar con la imple
 
 ---
 
-# Migraciones
-
-Alembic está incorporado al proyecto para controlar la evolución de la estructura de PostgreSQL.
-
-Una de las migraciones más recientes incorpora:
-
-```text
-420c6cc931ec_add_users_roles_and_permissions.py
-```
-
-Esta migración agrega:
-
-- `users`
-- `roles`
-- `permissions`
-- `user_roles`
-- `role_permissions`
-- `user_clinics`
-- `patients.user_id`
-- `professionals.user_id`
-
-También contiene el cambio correspondiente de `appointments.consulting_reason` a `NOT NULL`.
-
----
+## Schemas y patrones de validación
 
 # Schemas
 
-La capa de schemas se encuentra actualmente en construcción.
+Definen la estructura de entrada y salida de datos mediante Pydantic.
 
-Schemas existentes o incorporados durante esta etapa:
+### Services
 
-```text
-appointment_schema.py
-clinic_schema.py
-clinic_specialty_schema.py
-patient_schema.py
-patient_clinic_schema.py
-professional_schema.py
-professional_specialty_schema.py
-schedule_availability_schema.py
-specialty_schema.py
-user_schema.py
-user_clinic_schema.py
-user_role_schema.py
-role_schema.py
-permission_schema.py
-role_permission_schema.py
-```
+Contendrán la lógica de negocio.
 
-## Principales patrones utilizados
+##
 
-### Create
+## Estructura general del repositorio
 
-Define los datos necesarios para crear una entidad.
-
-### Update
-
-Define los campos que pueden modificarse, normalmente como opcionales.
-
-### Response
-
-Define los datos devueltos por la API.
-
-### Summary
-
-Define representaciones reducidas utilizadas para relaciones anidadas.
-
-Por ejemplo:
-
-```text
-ClinicResponse
- ├── ProfessionalSummary
- ├── PatientSummary
- └── UserSummary
-```
-
-y:
-
-```text
-ProfessionalResponse
- ├── SpecialtyResponse
- ├── ClinicResponse
- └── UserSummary
-```
-
-Los schemas de respuesta utilizan:
-
-```python
-model_config = {
-    "from_attributes": True
-}
-```
-
-para permitir su construcción a partir de objetos SQLAlchemy.
-
----
-
-# Repositories
-
-La capa de repositories ya contiene implementaciones para varias entidades existentes.
-
-Actualmente se encuentran:
-
-```text
-appointment_repository.py
-clinic_repository.py
-clinic_specialty_repository.py
-patient_clinics_repository.py
-patient_repository.py
-professional_clinic_repository.py
-professional_repository.py
-professional_specialty_repository.py
-schedule_avilability_repository.py
-specialty_repository.py
-```
-
-La siguiente etapa consiste en revisar estos repositories y crear o ajustar los correspondientes al bloque de usuarios y RBAC.
-
-Pendientes principales:
-
-```text
-user_repository.py
-role_repository.py
-permission_repository.py
-user_clinic_repository.py
-user_role_repository.py
-role_permission_repository.py
-```
-
-Los nombres definitivos deberán mantenerse consistentes con la estructura actual del proyecto.
-
----
-
-# Services
-
-La capa de services ya contiene lógica para varias entidades.
-
-Actualmente:
-
-```text
-appointment_service.py
-clinic_service.py
-clinic_specialty_service.py
-patient_clinic_service.py
-patient_service.py
-professional_service.py
-professional_specialty_service.py
-specialty_service.py
-```
-
-La siguiente etapa consiste en revisar y completar los services relacionados con:
-
-```text
-User
-Role
-Permission
-UserClinic
-UserRole
-RolePermission
-```
-
-La lógica de negocio debe permanecer en services y no mezclarse directamente con routes o repositories.
-
----
-
-# API y rutas
-
-El proyecto ya dispone de rutas para las entidades desarrolladas previamente.
-
-El objetivo arquitectónico es mantener:
-
-```text
-Route
-   ↓
-Service
-   ↓
-Repository
-   ↓
-Model
-```
-
-Las rutas no deberían concentrar lógica de negocio.
-
-El bloque RBAC todavía debe avanzar por las capas de repository, service y posteriormente routes/endpoints.
-
----
-
-# Seguridad
-
-## Estado actual
-
-La autenticación completa todavía está pendiente.
-
-Está previsto incorporar:
-
-- JWT.
-- Hash seguro de contraseñas.
-- Autorización basada en roles y permisos.
-- Protección de endpoints.
-- Control de acceso por clínica.
-
-La decisión actual es **no implementar Auth0 por el momento**.
-
-El modelo `User` se está preparando para soportar posteriormente el sistema de autenticación propio de la aplicación.
-
----
-
-# Docker
-
-Docker forma parte de la infraestructura del proyecto.
-
-Actualmente se utiliza PostgreSQL mediante Docker Compose.
-
-Servicio principal:
-
-```text
-PostgreSQL 17
-```
-
-Puerto utilizado durante el desarrollo:
-
-```text
-5432
-```
-
-La contenerización permite mantener un entorno reproducible entre desarrolladores.
-
----
+La estructura concreta puede evolucionar. El siguiente esquema representa la organización lógica prevista y no debe interpretarse como un inventario exacto de todos los archivos actuales.
 
 # Estructura del repositorio
 
@@ -835,154 +722,7 @@ La estructura puede evolucionar durante el desarrollo, pero se mantiene el princ
 
 ---
 
-# Módulos del sistema
-
-| Módulo | Estado |
-|---|---|
-| Infraestructura Docker | Implementado |
-| PostgreSQL | Implementado |
-| FastAPI | Implementado |
-| SQLAlchemy | Implementado |
-| Alembic | Implementado |
-| Clinic | Modelo + schemas + repository + service |
-| Patient | Modelo + schemas + repository + service |
-| Professional | Modelo + schemas + repository + service |
-| Specialty | Modelo + schemas + repository + service |
-| Appointment | Modelo + schemas + repository + service |
-| Schedule Availability | Modelo + schema + repository/service en revisión |
-| Professional-Specialty | Modelo + schemas + repository + service |
-| Clinic-Specialty | Modelo + schemas + repository + service |
-| User | Modelo + schema |
-| User-Clinic | Modelo + schema |
-| Role | Modelo + schema |
-| Permission | Modelo + schema |
-| User-Role | Modelo + schema |
-| Role-Permission | Modelo + schema |
-| Repositories RBAC | Pendiente |
-| Services RBAC | Pendiente |
-| Routes RBAC | Pendiente |
-| Autenticación | Pendiente |
-| JWT | Pendiente |
-| Hash de contraseñas | Pendiente |
-| Autorización RBAC | Pendiente |
-| Historias clínicas | Pendiente |
-| Finanzas | Pendiente |
-| Inventario | Pendiente |
-| Pagos | Pendiente |
-| Notificaciones | Pendiente |
-| WhatsApp Business | Pendiente |
-| Integraciones externas | Pendiente |
-| Frontend | Pendiente |
-
----
-
-# Próxima etapa de desarrollo
-
-Con el bloque de modelos incorporado al repositorio, el desarrollo continúa con la capa de acceso y lógica de negocio.
-
-Orden previsto:
-
-```text
-1. Revisión de schemas
-        ↓
-2. Repositories
-        ↓
-3. Services
-        ↓
-4. Routes / endpoints
-        ↓
-5. Pruebas
-        ↓
-6. Correcciones
-        ↓
-7. Commit y push
-```
-
-Para el bloque RBAC:
-
-```text
-User
-Role
-Permission
-UserClinic
-UserRole
-RolePermission
-        │
-        ▼
-Schemas
-        │
-        ▼
-Repositories
-        │
-        ▼
-Services
-        │
-        ▼
-Routes
-        │
-        ▼
-Autorización
-```
-
----
-
-# Control de versiones
-
-El desarrollo se realiza principalmente sobre la rama:
-
-```text
-develop
-```
-
-La rama:
-
-```text
-main
-```
-
-se mantiene como rama estable.
-
-Se utilizan commits siguiendo una convención basada en Conventional Commits.
-
-Ejemplo reciente:
-
-```text
-feat: Se agregaron los modelos RBAC de usuarios, roles y permisos
-```
-
-El bloque de modelos RBAC fue incorporado mediante el commit:
-
-```text
-ff42d
-```
-
----
-
-# Metodología de desarrollo
-
-El proyecto utiliza una metodología incremental inspirada en SCRUM.
-
-Cada etapa intenta seguir este ciclo:
-
-```text
-Analizar
-   ↓
-Diseñar
-   ↓
-Implementar
-   ↓
-Verificar
-   ↓
-Corregir
-   ↓
-Documentar
-   ↓
-Commit
-```
-
-La documentación del proyecto se mantiene como parte del desarrollo y no como una actividad posterior.
-
----
+## Módulos funcionales previstos
 
 # Próximos módulos funcionales
 
@@ -1043,6 +783,8 @@ Una vez consolidada la arquitectura base, se prevé avanzar progresivamente haci
 
 ---
 
+## Principios de desarrollo
+
 # Principios del proyecto
 
 El desarrollo mantiene los siguientes principios:
@@ -1061,43 +803,3 @@ El desarrollo mantiene los siguientes principios:
 12. **Mantener el código comprensible y mantenible.**
 
 ---
-
-# Estado general
-
-Actualmente el proyecto pasó de la etapa inicial de infraestructura y modelos básicos a una etapa de consolidación de la arquitectura de aplicación.
-
-El bloque de entidades principales ya incluye:
-
-```text
-Clinic
-Patient
-Professional
-Specialty
-Appointment
-ScheduleAvailability
-User
-Role
-Permission
-```
-
-y sus principales tablas de asociación.
-
-El siguiente objetivo técnico es completar las capas:
-
-```text
-Schemas
-Repositories
-Services
-Routes
-Tests
-```
-
-comenzando por el bloque de usuarios y RBAC y manteniendo la misma arquitectura para los módulos siguientes.
-
----
-
-# Licencia
-
-Proyecto en desarrollo.
-
-La licencia definitiva será definida antes de la publicación de una versión estable.

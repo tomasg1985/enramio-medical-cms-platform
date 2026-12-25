@@ -1,3 +1,4 @@
+
 from typing import TYPE_CHECKING
 
 from sqlalchemy import ForeignKey, ForeignKeyConstraint
@@ -14,12 +15,22 @@ if TYPE_CHECKING:
 class UserClinicRole(Base):
     __tablename__ = "user_clinic_roles"
 
-    user_id: Mapped[int] = mapped_column(primary_key=True, nullable=False)
-    clinic_id: Mapped[int] = mapped_column(primary_key=True, nullable=False)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id"),
+        primary_key=True,
+        nullable=False,
+    )
+
+    clinic_id: Mapped[int] = mapped_column(
+        ForeignKey("clinics.id"),
+        primary_key=True,
+        nullable=False,
+    )
+
     role_id: Mapped[int] = mapped_column(
         ForeignKey("roles.id", ondelete="RESTRICT"),
         primary_key=True,
-        nullable=False
+        nullable=False,
     )
 
     __table_args__ = (
@@ -31,13 +42,16 @@ class UserClinicRole(Base):
     )
 
     user: Mapped["User"] = relationship(
-        back_populates="clinic_role_assignments"
+        back_populates="clinic_role_assignments",
+        foreign_keys=[user_id],
     )
 
     clinic: Mapped["Clinic"] = relationship(
-        back_populates="user_role_assignments"
+        back_populates="user_role_assignments",
+        foreign_keys=[clinic_id],
     )
 
     role: Mapped["Role"] = relationship(
-        back_populates="user_assignments"
+        back_populates="user_assignments",
+        foreign_keys=[role_id],
     )

@@ -1,8 +1,8 @@
+
 from datetime import datetime
 
-from typing import Optional
+from pydantic import BaseModel, ConfigDict
 
-from pydantic import BaseModel
 
 class PermissionSummary(BaseModel):
     id: int
@@ -11,9 +11,9 @@ class PermissionSummary(BaseModel):
     resource: str
     action: str
 
-    model_config = {
-            "from_attributes": True
-        }
+    model_config = ConfigDict(
+        from_attributes=True,
+    )
 
 
 class PermissionCreate(BaseModel):
@@ -22,13 +22,19 @@ class PermissionCreate(BaseModel):
     resource: str
     action: str
 
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+
 
 class PermissionUpdate(BaseModel):
-    name: Optional[str] = None
-    description: Optional[str] = None
-    resource: Optional[str] = None
-    action: Optional[str] = None
-    is_active: Optional[bool] = None
+    name: str | None = None
+    description: str | None = None
+    is_active: bool | None = None
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
 
 
 class PermissionResponse(BaseModel):
@@ -40,7 +46,7 @@ class PermissionResponse(BaseModel):
     is_active: bool
     created_at: datetime
     updated_at: datetime
-    
-    model_config = {
-            "from_attributes": True
-        }
+
+    model_config = ConfigDict(
+        from_attributes=True,
+    )

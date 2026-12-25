@@ -61,6 +61,21 @@ class ClinicRepository:
             raise
 
 
+    def get_by_id_for_update(self, db: Session, clinic_id: int) -> Clinic | None:
+        
+        statement = (
+            select(Clinic)
+            .where(
+                Clinic.id == clinic_id
+            )
+            .with_for_update()
+        )
+        
+        result = db.execute(statement)
+        return result.scalar_one_or_none()
+
+
+
     def delete(self, db: Session, clinic: Clinic) -> bool:
         
         try:

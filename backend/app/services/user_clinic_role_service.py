@@ -9,7 +9,20 @@ from app.repositories.user_repository import UserRepository
 from app.repositories.clinic_repository import ClinicRepository
 from app.repositories.role_repository import RoleRepository
 
-from app.core.exceptions import (UserNotFoundError, UserInactiveError, ClinicNotFoundError,UserClinicNotFoundError, RoleNotFoundError, RoleInactiveError, RoleNotAuthorizedError,UserClinicRoleAlreadyAssociatedError, UserClinicRoleNotFoundError
+from app.schemas.audit_logs_schema import AuditLogCreate
+from app.services.audit_log_service import create_audit_log
+
+from app.core.exceptions import (
+    UserNotFoundError,
+    UserInactiveError,
+    ClinicNotFoundError,
+    UserClinicNotFoundError,
+    RoleNotFoundError,
+    RoleInactiveError,
+    RoleNotAuthorizedError,
+    UserClinicRoleAlreadyAssociatedError,
+    UserClinicRoleNotFoundError,
+    LastClinicGeneralAdminError,
 )
 
 
@@ -20,51 +33,46 @@ clinic_repository = ClinicRepository()
 role_repository = RoleRepository()
 
 
-def create_user_clinic_role(
+GENERAL_ADMIN_ROLE = "CLINIC_GENERAL_ADMIN"
+
+
+def _validate_user_clinic_membership(
     db: Session,
     user_id: int,
     clinic_id: int,
-    role_id: int
-) -> UserClinicRole:
-
+):
     user = user_repository.get_by_id(
         db=db,
-        user_id=user_id
+        user_id=user_id,
     )
 
     if user is None:
         raise UserNotFoundError()
 
-    if not user.is_active:
-        raise UserInactiveError()
-
     clinic = clinic_repository.get_by_id(
         db=db,
-        clinic_id=clinic_id
+        clinic_id=clinic_id,
     )
 
     if clinic is None:
         raise ClinicNotFoundError()
 
-    user_clinic = user_clinic_repository.get_by_user_and_clinic(
+    membership = user_clinic_repository.get_by_user_and_clinic(
         db=db,
         user_id=user_id,
-        clinic_id=clinic_id
+        clinic_id=clinic_id,
     )
 
-    if user_clinic is None:
+    if membership is None:
         raise UserClinicNotFoundError()
 
-    role = role_repository.get_by_id(
-        db=db,
-        role_id=role_id
-    )
+    return user, clinic
 
-    if role is None:
-        raise RoleNotFoundError()
 
-    if not role.is_active:
-        raise RoleInactiveError()
+def _validate_role_scope(
+    role,
+    clinic_id: int,
+) -> None:
 
     is_system_role = (
         role.is_system is True
@@ -79,72 +87,168 @@ def create_user_clinic_role(
     if not (is_system_role or is_custom_role):
         raise RoleNotAuthorizedError()
 
-    existing = user_clinic_role_repository.get_by_user_clinic_role(
-        db=db,
-        user_id=user_id,
-        clinic_id=clinic_id,
-        role_id=role_id
+
+def _is_general_admin_role(role) -> bool:
+    return (
+        role.name == GENERAL_ADMIN_ROLE
+        and role.is_system is True
+        and role.clinic_id is None
     )
 
-    if existing is not None:
-        raise UserClinicRoleAlreadyAssociatedError()
 
-    user_clinic_role = UserClinicRole(
-        user_id=user_id,
-        clinic_id=clinic_id,
-        role_id=role_id
-    )
-
-    return user_clinic_role_repository.create(
-        db=db,
-        user_clinic_role=user_clinic_role
-    )
-
-def get_user_clinic_roles(
+def _lock_clinic(
     db: Session,
-    user_id: int,
-    clinic_id: int
-) -> list[UserClinicRole]:
-
-    user = user_repository.get_by_id(
+    clinic_id: int,
+):
+    clinic = clinic_repository.get_by_id_for_update(
         db=db,
-        user_id=user_id
-    )
-
-    if user is None:
-        raise UserNotFoundError()
-
-    clinic = clinic_repository.get_by_id(
-        db=db,
-        clinic_id=clinic_id
+        clinic_id=clinic_id,
     )
 
     if clinic is None:
         raise ClinicNotFoundError()
 
-    user_clinic = user_clinic_repository.get_by_user_and_clinic(
-        db=db,
-        user_id=user_id,
-        clinic_id=clinic_id
+    return clinic
+
+
+def _create_role_audit_log(
+    db: Session,
+    action: str,
+    user_id: int,
+    clinic_id: int,
+    role_id: int,
+    tenant_id: int,
+    actor_user_id: int,
+) -> None:
+
+    audit_data = AuditLogCreate(
+        action=action,
+        resource_type="user_clinic_role",
+        resource_id=f"{user_id}:{clinic_id}:{role_id}",
+        outcome="success",
+        tenant_id=tenant_id,
+        clinic_id=clinic_id,
+        actor_user_id=actor_user_id,
+        metadata_={
+            "target_user_id": user_id,
+            "clinic_id": clinic_id,
+            "role_id": role_id,
+        },
     )
 
-    if user_clinic is None:
-        raise UserClinicNotFoundError()
+    create_audit_log(
+        db=db,
+        audit_log_data=audit_data,
+    )
+
+
+def create_user_clinic_role(
+    db: Session,
+    user_id: int,
+    clinic_id: int,
+    role_id: int,
+    actor_user_id: int,
+) -> UserClinicRole:
+
+    try:
+        user, clinic = _validate_user_clinic_membership(
+            db=db,
+            user_id=user_id,
+            clinic_id=clinic_id,
+        )
+
+        if not user.is_active:
+            raise UserInactiveError()
+
+        role = role_repository.get_by_id(
+            db=db,
+            role_id=role_id,
+        )
+
+        if role is None:
+            raise RoleNotFoundError()
+
+        if not role.is_active:
+            raise RoleInactiveError()
+
+        _validate_role_scope(
+            role=role,
+            clinic_id=clinic_id,
+        )
+        
+        if _is_general_admin_role(role):
+            clinic = _lock_clinic(
+                db=db,
+                clinic_id=clinic_id,
+            )
+
+        existing = user_clinic_role_repository.get_by_user_clinic_role(
+            db=db,
+            user_id=user_id,
+            clinic_id=clinic_id,
+            role_id=role_id,
+        )
+
+        if existing is not None:
+            raise UserClinicRoleAlreadyAssociatedError()
+
+        assignment = UserClinicRole(
+            user_id=user_id,
+            clinic_id=clinic_id,
+            role_id=role_id,
+        )
+
+        assignment = user_clinic_role_repository.create(
+            db=db,
+            user_clinic_role=assignment,
+        )
+
+        _create_role_audit_log(
+            db=db,
+            action="USER_CLINIC_ROLE_ASSIGNED",
+            user_id=user_id,
+            clinic_id=clinic_id,
+            role_id=role_id,
+            tenant_id=clinic.tenant_id,
+            actor_user_id=actor_user_id,
+        )
+
+        db.commit()
+
+        return assignment
+
+    except Exception:
+        db.rollback()
+        raise
+
+
+def get_user_clinic_roles(
+    db: Session,
+    user_id: int,
+    clinic_id: int,
+) -> list[UserClinicRole]:
+
+    _validate_user_clinic_membership(
+        db=db,
+        user_id=user_id,
+        clinic_id=clinic_id,
+    )
 
     return user_clinic_role_repository.get_by_user_and_clinic(
         db=db,
         user_id=user_id,
-        clinic_id=clinic_id
+        clinic_id=clinic_id,
     )
+
 
 def get_clinic_user_roles(
     db: Session,
-    clinic_id: int
+    clinic_id: int,
 ) -> list[UserClinicRole]:
 
     clinic = clinic_repository.get_by_id(
         db=db,
-        clinic_id=clinic_id
+        clinic_id=clinic_id,
     )
 
     if clinic is None:
@@ -152,7 +256,7 @@ def get_clinic_user_roles(
 
     return user_clinic_role_repository.get_by_clinic(
         db=db,
-        clinic_id=clinic_id
+        clinic_id=clinic_id,
     )
 
 
@@ -160,36 +264,72 @@ def delete_user_clinic_role(
     db: Session,
     user_id: int,
     clinic_id: int,
-    role_id: int
+    role_id: int,
+    actor_user_id: int,
 ) -> bool:
 
-    user = user_repository.get_by_id(
-        db=db,
-        user_id=user_id
-    )
+    try:
+        user, clinic = _validate_user_clinic_membership(
+            db=db,
+            user_id=user_id,
+            clinic_id=clinic_id,
+        )
 
-    if user is None:
-        raise UserNotFoundError()
+        assignment = user_clinic_role_repository.get_by_user_clinic_role(
+            db=db,
+            user_id=user_id,
+            clinic_id=clinic_id,
+            role_id=role_id,
+        )
 
-    clinic = clinic_repository.get_by_id(
-        db=db,
-        clinic_id=clinic_id
-    )
+        if assignment is None:
+            raise UserClinicRoleNotFoundError()
 
-    if clinic is None:
-        raise ClinicNotFoundError()
+        role = role_repository.get_by_id(
+            db=db,
+            role_id=role_id,
+        )
 
-    user_clinic_role = user_clinic_role_repository.get_by_user_clinic_role(
-        db=db,
-        user_id=user_id,
-        clinic_id=clinic_id,
-        role_id=role_id
-    )
+        if role is None:
+            raise RoleNotFoundError()
 
-    if user_clinic_role is None:
-        raise UserClinicRoleNotFoundError()
+        if _is_general_admin_role(role):
 
-    return user_clinic_role_repository.delete(
-        db=db,
-        user_clinic_role=user_clinic_role
-    )
+            # Bloqueamos la clínica antes de contar administradores.
+            clinic = _lock_clinic(
+                db=db,
+                clinic_id=clinic_id,
+            )
+
+            active_admin_count = (
+                user_clinic_repository.count_active_general_admins(
+                    db=db,
+                    clinic_id=clinic_id,
+                )
+            )
+
+            if active_admin_count <= 1:
+                raise LastClinicGeneralAdminError()
+
+        user_clinic_role_repository.delete(
+            db=db,
+            user_clinic_role=assignment,
+        )
+
+        _create_role_audit_log(
+            db=db,
+            action="USER_CLINIC_ROLE_REMOVED",
+            user_id=user_id,
+            clinic_id=clinic_id,
+            role_id=role_id,
+            tenant_id=clinic.tenant_id,
+            actor_user_id=actor_user_id,
+        )
+
+        db.commit()
+
+        return True
+
+    except Exception:
+        db.rollback()
+        raise

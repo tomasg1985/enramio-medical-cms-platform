@@ -1,8 +1,7 @@
 from datetime import datetime
-
 from typing import Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 
 class RoleSummary(BaseModel):
@@ -10,20 +9,21 @@ class RoleSummary(BaseModel):
     name: str
     description: str
 
-    model_config = {
-                "from_attributes": True
-            }
+    model_config = ConfigDict(from_attributes=True)
 
 
 class RoleCreate(BaseModel):
     name: str
     description: str
 
+    model_config = ConfigDict(extra="forbid")
+
 
 class RoleUpdate(BaseModel):
     name: Optional[str] = None
     description: Optional[str] = None
-    is_active: Optional[bool] = None
+
+    model_config = ConfigDict(extra="forbid")
 
 
 class RoleResponse(BaseModel):
@@ -34,10 +34,6 @@ class RoleResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
     is_system: bool
-    
     clinic_id: Optional[int] = None
-    
 
-    model_config = {
-            "from_attributes": True
-        }
+    model_config = ConfigDict(from_attributes=True)
