@@ -49,7 +49,8 @@ class User(Base):
     )
 
     system_logs: Mapped[list["SystemLog"]] = relationship(
-        back_populates="user"
+        back_populates="user",
+        passive_deletes=True
     )
 
     user_credential: Mapped["UserCredential"] = relationship(

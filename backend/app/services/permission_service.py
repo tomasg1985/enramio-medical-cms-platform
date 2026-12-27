@@ -167,6 +167,7 @@ def get_permission(
     return permission
 
 
+
 def update_permission(
     db: Session,
     permission_id: int,
@@ -196,26 +197,36 @@ def update_permission(
             "is_active",
         }
 
-        update_data = {
-            key: value
-            for key, value in permission_data.items()
-            if key in allowed_fields
-        }
+        invalid_fields = set(permission_data) - allowed_fields
 
-        if not update_data:
+        if invalid_fields:
             raise ValueError(
-                "No se proporcionaron campos válidos para actualizar."
+                "Se proporcionaron campos no permitidos: "
+                + ", ".join(sorted(invalid_fields))
             )
 
-        for field, value in update_data.items():
+        if not permission_data:
+            raise ValueError(
+                "No se proporcionaron campos para actualizar."
+            )
+
+        for field, value in permission_data.items():
             if value is None:
                 raise ValueError(
                     f"El campo '{field}' no puede ser null."
                 )
 
         if (
+            "is_active" in permission_data
+            and not isinstance(permission_data["is_active"], bool)
+        ):
+            raise ValueError(
+                "El campo 'is_active' debe ser booleano."
+            )
+
+        if (
             _is_reserved_permission(permission)
-            and update_data.get("is_active") is False
+            and permission_data.get("is_active") is False
         ):
             raise ValueError(
                 "No se puede desactivar un permiso reservado."
@@ -230,8 +241,11 @@ def update_permission(
         }
 
         normalized_data = _normalize_permission_data(
-            name=update_data.get("name", permission.name),
-            description=update_data.get(
+            name=permission_data.get(
+                "name",
+                permission.name,
+            ),
+            description=permission_data.get(
                 "description",
                 permission.description,
             ),
@@ -242,23 +256,23 @@ def update_permission(
         permission.name = normalized_data["name"]
         permission.description = normalized_data["description"]
 
-        if "is_active" in update_data:
-            permission.is_active = update_data["is_active"]
-
-        result = permission_repository.update(
-            db=db,
-            permission=permission,
-        )
+        if "is_active" in permission_data:
+            permission.is_active = permission_data["is_active"]
 
         after = {
-            "name": result.name,
-            "description": result.description,
-            "resource": result.resource,
-            "action": result.action,
-            "is_active": result.is_active,
+            "name": permission.name,
+            "description": permission.description,
+            "resource": permission.resource,
+            "action": permission.action,
+            "is_active": permission.is_active,
         }
 
         if before != after:
+            result = permission_repository.update(
+                db=db,
+                permission=permission,
+            )
+
             _create_permission_audit_log(
                 db=db,
                 action="permission.update",
@@ -269,6 +283,8 @@ def update_permission(
                     "after": after,
                 },
             )
+        else:
+            result = permission
 
         db.commit()
 
@@ -277,6 +293,7 @@ def update_permission(
     except Exception:
         db.rollback()
         raise
+
 
 
 def deactivate_permission(
@@ -297,6 +314,7 @@ def deactivate_permission(
             )
 
         if not permission.is_active:
+            db.rollback()
             return permission
 
         before = {

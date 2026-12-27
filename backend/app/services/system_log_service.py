@@ -12,19 +12,26 @@ system_log_repository = SystemLogRepository()
 def create_system_log(
     db: Session,
     system_log_data: SystemLogCreate
-) -> SystemLog | None:
-    
-    system_log = SystemLog(
-        **system_log_data.model_dump(),
-        occurred_at=datetime.now(timezone.utc)
-    )
-    
-    system_log = system_log_repository.create(
-        db=db,
-        system_log=system_log
-    )
-    
-    return system_log
+) -> SystemLog:
+
+    try:
+        system_log = SystemLog(
+            **system_log_data.model_dump(),
+            occurred_at=datetime.now(timezone.utc)
+        )
+
+        system_log = system_log_repository.create(
+            db=db,
+            system_log=system_log
+        )
+
+        db.commit()
+
+        return system_log
+
+    except Exception:
+        db.rollback()
+        raise
 
 
 def get_system_logs(

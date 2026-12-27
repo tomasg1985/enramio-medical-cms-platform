@@ -30,5 +30,6 @@ class Tenant(Base):
     )
     
     system_logs: Mapped[list["SystemLog"]] = relationship(
-        back_populates="tenant"
+        back_populates="tenant",
+        passive_deletes="all"
     )

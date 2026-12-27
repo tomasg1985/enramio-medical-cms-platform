@@ -42,12 +42,13 @@ from app.routes.audit_log_routes import router as audit_log_router
 from app.routes.tenant_routes import router as tenant_router
 from app.routes.patient_contact_routes import router as patient_contact_router
 from app.routes.auth_routes import router as auth_router
+from app.routes.user_clinic_role_routes import router as user_clinic_role_router
 
 logger = logging.getLogger(__name__)
 
 app = FastAPI(
     title=settings.app_name,
-    description="API principal para gestiÃ³n de clÃ­nicas y consultorios mÃ©dicos",
+    description="API principal para gestión de clínicas y consultorios médicos",
     version=settings.app_version,
     debug=settings.debug,
 )
@@ -109,6 +110,7 @@ app.include_router(audit_log_router)
 app.include_router(tenant_router)
 app.include_router(patient_contact_router)
 app.include_router(auth_router)
+app.include_router(user_clinic_role_router)
 
 
 @app.get("/")

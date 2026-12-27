@@ -229,6 +229,12 @@ def delete_user_clinic_role_endpoint(
             detail="No se encontró la clínica indicada.",
         )
 
+    except UserClinicNotFoundError:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="El usuario no está asociado a esta clínica.",
+        )
+
     except UserClinicRoleNotFoundError:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -244,10 +250,23 @@ def delete_user_clinic_role_endpoint(
             ),
         )
 
+    except RoleNotFoundError:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No se encontró el rol indicado.",
+        )
+
+    except RoleNotAuthorizedError:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="El rol no puede retirarse en esta clínica.",
+        )
+
     if not deleted:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="No se encontró la asignación de rol indicada.",
         )
+
 
     return None

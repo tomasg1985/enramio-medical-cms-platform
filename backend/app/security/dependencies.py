@@ -27,6 +27,7 @@ security = HTTPBearer(auto_error=False)
 user_repository = UserRepository()
 
 PLATFORM_SUPERADMIN_ROLE = "PLATFORM_SUPERADMIN"
+CLINIC_GENERAL_ADMIN_ROLE = "CLINIC_GENERAL_ADMIN"
 
 
 def get_current_user(
@@ -90,15 +91,6 @@ def require_platform_superadmin(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> User:
-    """
-    Exige que el usuario tenga asignado el rol global
-    PLATFORM_SUPERADMIN.
-
-    El rol debe:
-    - Estar activo.
-    - Ser un rol de sistema.
-    - No pertenecer a ninguna clínica.
-    """
 
     statement = (
         select(UserRole.user_id)
@@ -136,13 +128,6 @@ def require_clinic_permission(
     resource: str,
     action: str,
 ) -> Callable:
-    """
-    Genera una dependencia que exige un permiso
-    específico dentro de una clínica.
-
-    Debe utilizarse en rutas que tengan un parámetro
-    de ruta llamado clinic_id.
-    """
 
     normalized_resource = resource.strip().lower()
     normalized_action = action.strip().lower()
@@ -188,6 +173,7 @@ def require_clinic_permission(
                     or_(
                         and_(
                             Role.is_system.is_(True),
+                            Role.name == CLINIC_GENERAL_ADMIN_ROLE,
                             Role.clinic_id.is_(None),
                         ),
                         and_(

@@ -1,41 +1,63 @@
+
 from sqlalchemy import select, and_
 from sqlalchemy.orm import Session
 
-from app.models.user_role_model import UserRole
+from app.models.user_clinic_role_model import UserClinicRole
 
 
-class UserRoleRepository:
+class UserClinicRoleRepository:
 
-    def get_by_user_and_role(
+    def get_by_user_clinic_role(
         self,
         db: Session,
         user_id: int,
+        clinic_id: int,
         role_id: int,
-    ) -> UserRole | None:
+    ) -> UserClinicRole | None:
 
         stmt = (
-            select(UserRole)
+            select(UserClinicRole)
             .where(
                 and_(
-                    UserRole.user_id == user_id,
-                    UserRole.role_id == role_id,
+                    UserClinicRole.user_id == user_id,
+                    UserClinicRole.clinic_id == clinic_id,
+                    UserClinicRole.role_id == role_id,
                 )
             )
         )
 
         return db.scalar(stmt)
 
-    def get_by_user(
+    def get_by_user_and_clinic(
         self,
         db: Session,
         user_id: int,
-    ) -> list[UserRole]:
+        clinic_id: int,
+    ) -> list[UserClinicRole]:
 
         stmt = (
-            select(UserRole)
+            select(UserClinicRole)
             .where(
                 and_(
-                    UserRole.user_id == user_id,
+                    UserClinicRole.user_id == user_id,
+                    UserClinicRole.clinic_id == clinic_id,
+                )
+            )
+        )
+
+        return list(db.scalars(stmt).all())
+
+    def get_by_clinic(
+        self,
+        db: Session,
+        clinic_id: int,
+    ) -> list[UserClinicRole]:
+
+        stmt = (
+            select(UserClinicRole)
+            .where(
+                and_(
+                    UserClinicRole.clinic_id == clinic_id,
                 )
             )
         )
@@ -45,22 +67,22 @@ class UserRoleRepository:
     def create(
         self,
         db: Session,
-        user_role: UserRole,
-    ) -> UserRole:
+        user_clinic_role: UserClinicRole,
+    ) -> UserClinicRole:
 
-        db.add(user_role)
+        db.add(user_clinic_role)
         db.flush()
-        db.refresh(user_role)
+        db.refresh(user_clinic_role)
 
-        return user_role
+        return user_clinic_role
 
     def delete(
         self,
         db: Session,
-        user_role: UserRole,
+        user_clinic_role: UserClinicRole,
     ) -> bool:
 
-        db.delete(user_role)
+        db.delete(user_clinic_role)
         db.flush()
 
         return True

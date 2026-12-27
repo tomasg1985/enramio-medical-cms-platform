@@ -86,7 +86,8 @@ class Clinic(Base):
     )
     
     system_logs: Mapped[list["SystemLog"]] = relationship(
-        back_populates="clinic"
+        back_populates="clinic",
+        passive_deletes=True
     )
     
     custom_roles: Mapped[list["Role"]] = relationship(

@@ -15,20 +15,9 @@ class SystemLogRepository:
         return system_log
     
 
-    def get_system_logs(self, db: Session) -> list[SystemLog]:
-        statement = select(SystemLog)
-        result = db.execute(statement)
-        system_logs = result.scalars().all()
-        
-        return system_logs
-
     def create(self, db: Session, system_log: SystemLog) -> SystemLog:
-        try:
-            db.add(system_log)
-            db.commit()
-            db.refresh(system_log)
+        db.add(system_log)
+        db.flush()
+        db.refresh(system_log)
 
-            return system_log
-        except Exception:
-            db.rollback()
-            raise
+        return system_log

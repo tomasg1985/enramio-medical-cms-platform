@@ -74,8 +74,9 @@ def _validate_role_scope(
     clinic_id: int,
 ) -> None:
 
-    is_system_role = (
-        role.is_system is True
+    is_general_admin_role = (
+        role.name == GENERAL_ADMIN_ROLE
+        and role.is_system is True
         and role.clinic_id is None
     )
 
@@ -84,7 +85,7 @@ def _validate_role_scope(
         and role.clinic_id == clinic_id
     )
 
-    if not (is_system_role or is_custom_role):
+    if not (is_general_admin_role or is_custom_role):
         raise RoleNotAuthorizedError()
 
 
@@ -151,7 +152,12 @@ def create_user_clinic_role(
 ) -> UserClinicRole:
 
     try:
-        user, clinic = _validate_user_clinic_membership(
+        clinic = _lock_clinic(
+            db=db,
+            clinic_id=clinic_id,
+        )
+
+        user, _ = _validate_user_clinic_membership(
             db=db,
             user_id=user_id,
             clinic_id=clinic_id,
@@ -175,12 +181,6 @@ def create_user_clinic_role(
             role=role,
             clinic_id=clinic_id,
         )
-        
-        if _is_general_admin_role(role):
-            clinic = _lock_clinic(
-                db=db,
-                clinic_id=clinic_id,
-            )
 
         existing = user_clinic_role_repository.get_by_user_clinic_role(
             db=db,
@@ -269,7 +269,12 @@ def delete_user_clinic_role(
 ) -> bool:
 
     try:
-        user, clinic = _validate_user_clinic_membership(
+        clinic = _lock_clinic(
+            db=db,
+            clinic_id=clinic_id,
+        )
+
+        user, _ = _validate_user_clinic_membership(
             db=db,
             user_id=user_id,
             clinic_id=clinic_id,
@@ -293,14 +298,16 @@ def delete_user_clinic_role(
         if role is None:
             raise RoleNotFoundError()
 
-        if _is_general_admin_role(role):
+        _validate_role_scope(
+            role=role,
+            clinic_id=clinic_id,
+        )
 
-            # Bloqueamos la clínica antes de contar administradores.
-            clinic = _lock_clinic(
-                db=db,
-                clinic_id=clinic_id,
-            )
-
+        if (
+            _is_general_admin_role(role)
+            and user.is_active
+            and role.is_active
+        ):
             active_admin_count = (
                 user_clinic_repository.count_active_general_admins(
                     db=db,

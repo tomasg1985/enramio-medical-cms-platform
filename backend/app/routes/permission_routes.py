@@ -127,6 +127,7 @@ def get_permission_endpoint(
         },
     },
 )
+
 def update_permission_endpoint(
     permission_id: int,
     permission_data: PermissionUpdate,

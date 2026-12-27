@@ -244,6 +244,18 @@ def delete_role_permission(
         if association is None:
             raise RolePermissionNotFoundError()
 
+        permission = permission_repository.get_by_id(
+            db=db,
+            permission_id=permission_id,
+        )
+
+        if permission is None:
+            raise PermissionNotFoundError()
+
+        _validate_permission_assignment(
+            permission=permission,
+        )
+
         result = role_permission_repository.delete(
             db=db,
             role_permission_data=association,

@@ -2,7 +2,7 @@ from typing import TYPE_CHECKING
 
 from datetime import datetime
 
-from sqlalchemy import ForeignKey
+from sqlalchemy import ForeignKey, DateTime
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.dialects.postgresql import JSONB
 
@@ -21,7 +21,7 @@ class SystemLog(Base):
     event_type: Mapped[str] = mapped_column(nullable=False)
     message: Mapped[str] = mapped_column(nullable=False)
     source: Mapped[str] = mapped_column(nullable=False)
-    occurred_at: Mapped[datetime] = mapped_column(nullable=False)
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     request_id: Mapped[str] = mapped_column(nullable=True)
     correlation_id: Mapped[str] = mapped_column(nullable=True)
     exception_type: Mapped[str] = mapped_column(nullable=True)
@@ -41,17 +41,17 @@ class SystemLog(Base):
     )
     
     
-    tenant_id: Mapped[int] = mapped_column(
+    tenant_id: Mapped[int | None] = mapped_column(
         ForeignKey("tenants.id"),
         nullable=True
     )
     
-    clinic_id: Mapped[int] = mapped_column(
-        ForeignKey("clinics.id"),
+    clinic_id: Mapped[int | None] = mapped_column(
+        ForeignKey("clinics.id", ondelete="SET NULL"),
         nullable=True
     )
     
-    actor_user_id: Mapped[int] = mapped_column(
-        ForeignKey("users.id"),
+    actor_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"),
         nullable=True
     )
