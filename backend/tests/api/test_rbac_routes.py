@@ -14,7 +14,11 @@ from app.models.user_clinic_role_model import UserClinicRole
 from app.security.jwt_handler import create_access_token
 
 
-def create_test_data(client, assign_permissions=True):
+def create_test_data(
+    client,
+    assign_permissions=True,
+    assign_target_role=True,
+):
     dependency = app.dependency_overrides[get_db]
     db_generator = dependency()
     db = next(db_generator)
@@ -97,15 +101,16 @@ def create_test_data(client, assign_permissions=True):
             )
         )
 
-        db.add(
-            UserClinicRole(
-                user_id=target.id,
-                clinic_id=clinic.id,
-                role_id=target_role.id,
+        # La asignación inicial del usuario objetivo es opcional.
+        # Los tests de creación necesitan que todavía no exista.
+        if assign_target_role:
+            db.add(
+                UserClinicRole(
+                    user_id=target.id,
+                    clinic_id=clinic.id,
+                    role_id=target_role.id,
+                )
             )
-        )
-
-        permissions = []
 
         if assign_permissions:
             for action in ("create", "delete"):
@@ -125,7 +130,6 @@ def create_test_data(client, assign_permissions=True):
                         permission_id=permission.id,
                     )
                 )
-                permissions.append(permission)
 
         db.commit()
 
@@ -176,7 +180,11 @@ def test_user_clinic_role_create_requires_permission(client):
 
 
 def test_user_clinic_role_create_success(client):
-    data = create_test_data(client)
+    # El usuario objetivo debe comenzar sin el rol solicitado.
+    data = create_test_data(
+        client,
+        assign_target_role=False,
+    )
 
     response = client.post(
         (
@@ -212,7 +220,11 @@ def test_user_clinic_role_create_rejects_platform_role(client):
 
 
 def test_user_clinic_role_delete_success(client):
-    data = create_test_data(client)
+    # En este caso sí necesitamos que la asignación exista previamente.
+    data = create_test_data(
+        client,
+        assign_target_role=True,
+    )
 
     response = client.delete(
         (
