@@ -50,8 +50,8 @@ def create_user_clinic_endpoint(
     db: Session = Depends(get_db),
     current_user=Depends(
         require_clinic_permission(
-            resource="user_clinic",
-            action="create",
+            resource="user_clinics",
+            action="assign",
         )
     ),
 ):
@@ -100,8 +100,8 @@ def delete_user_clinic_endpoint(
     db: Session = Depends(get_db),
     current_user=Depends(
         require_clinic_permission(
-            resource="user_clinic",
-            action="delete",
+            resource="user_clinics",
+            action="remove",
         )
     ),
 ):

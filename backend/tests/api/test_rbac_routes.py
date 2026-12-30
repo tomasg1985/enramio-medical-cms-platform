@@ -113,11 +113,11 @@ def create_test_data(
             )
 
         if assign_permissions:
-            for action in ("create", "delete"):
+            for action in ("assign", "remove", "read"):
                 permission = Permission(
                     name=f"user_clinic_role:{action}",
                     description=f"Permission to {action} roles",
-                    resource="user_clinic_role",
+                    resource="user_clinic_roles",
                     action=action,
                     is_active=True,
                 )

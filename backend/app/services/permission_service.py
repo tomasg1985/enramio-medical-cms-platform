@@ -11,6 +11,8 @@ from app.schemas.audit_logs_schema import AuditLogCreate
 
 from app.services.audit_log_service import create_audit_log
 
+from app.core.rbac_permissions import is_supported_permission
+
 from app.core.exceptions import (
     PermissionNotFoundError,
     PermissionAlreadyExistsError,
@@ -52,6 +54,12 @@ def _normalize_permission_data(
     if any(not value for value in data.values()):
         raise ValueError(
             "Los campos del permiso no pueden estar vacíos."
+        )
+
+    if not is_supported_permission(data["resource"], data["action"]):
+        raise ValueError(
+            f"El permiso '{data['resource']}:{data['action']}' "
+            "no pertenece al catálogo oficial."
         )
 
     return data

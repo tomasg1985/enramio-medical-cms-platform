@@ -23,6 +23,7 @@ from app.core.exceptions import (
     PermissionNotFoundError,
     PermissionInactiveError,
 )
+from app.core.rbac_permissions import PLATFORM_ONLY_PERMISSIONS
 
 
 role_permission_repository = RolePermissionRepository()
@@ -84,6 +85,8 @@ def _validate_role_modification(
 
 def _validate_permission_assignment(
     permission,
+    *,
+    allow_platform_permission_removal: bool = False,
 ) -> None:
 
     permission_key = (
@@ -92,6 +95,12 @@ def _validate_permission_assignment(
     )
 
     if permission_key in RESERVED_CLINIC_PERMISSIONS:
+        raise RoleNotAuthorizedError()
+
+    if (
+        permission_key in PLATFORM_ONLY_PERMISSIONS
+        and not allow_platform_permission_removal
+    ):
         raise RoleNotAuthorizedError()
 
 
@@ -254,6 +263,7 @@ def delete_role_permission(
 
         _validate_permission_assignment(
             permission=permission,
+            allow_platform_permission_removal=True,
         )
 
         result = role_permission_repository.delete(
