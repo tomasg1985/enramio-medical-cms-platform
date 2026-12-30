@@ -54,6 +54,12 @@ def _normalize_permission_data(
             "Los campos del permiso no pueden estar vacíos."
         )
 
+    if not is_supported_permission(data["resource"], data["action"]):
+        raise ValueError(
+            f"El permiso '{data['resource']}:{data['action']}' "
+            "no pertenece al catálogo oficial."
+        )
+
     return data
 
 
