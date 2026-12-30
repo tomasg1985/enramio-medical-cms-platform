@@ -36,5 +36,16 @@ PERMISSION_CATALOG = frozenset(
     for action in actions
 )
 
+# Solo PLATFORM_SUPERADMIN puede conceder estos privilegios.
+# permissions:read se excluye deliberadamente: la política restringe
+# únicamente las operaciones de escritura del catálogo.
+PLATFORM_ONLY_PERMISSIONS = frozenset(
+    {("tenants", action) for action in _PERMISSION_ACTIONS["tenants"]}
+    | {("modules", action) for action in _PERMISSION_ACTIONS["modules"]}
+    | {("permissions", action) for action in ("create", "update", "deactivate")}
+    | {("system_logs", "read")}
+)
+
+
 def is_supported_permission(resource: str, action: str) -> bool:
     return (resource.strip().lower(), action.strip().lower()) in PERMISSION_CATALOG
