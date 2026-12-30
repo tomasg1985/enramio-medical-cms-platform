@@ -61,7 +61,7 @@ def create_role(
     return role
 
 
-def create_permission(db, resource="user_clinic_role", action="read"):
+def create_permission(db, resource="user_clinic_roles", action="read"):
     permission = Permission(
         name=f"{resource}:{action}",
         description="RBAC test permission",
@@ -208,7 +208,7 @@ def test_clinic_permission_accepts_general_admin(db_session):
     assign_permission(db_session, role, permission)
 
     dependency = require_clinic_permission(
-        resource="user_clinic_role",
+        resource="user_clinic_roles",
         action="read",
     )
 
@@ -237,7 +237,7 @@ def test_clinic_permission_rejects_platform_superadmin(db_session):
     assign_permission(db_session, role, permission)
 
     dependency = require_clinic_permission(
-        resource="user_clinic_role",
+        resource="user_clinic_roles",
         action="read",
     )
 
@@ -271,7 +271,7 @@ def test_clinic_permission_rejects_custom_role_from_another_clinic(
     assign_permission(db_session, role, permission)
 
     dependency = require_clinic_permission(
-        resource="user_clinic_role",
+        resource="user_clinic_roles",
         action="read",
     )
 
@@ -302,7 +302,7 @@ def test_clinic_permission_rejects_inactive_permission(db_session):
     assign_permission(db_session, role, permission)
 
     dependency = require_clinic_permission(
-        resource="user_clinic_role",
+        resource="user_clinic_roles",
         action="read",
     )
 
