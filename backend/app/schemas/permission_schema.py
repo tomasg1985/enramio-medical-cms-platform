@@ -1,7 +1,7 @@
 
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, model_validator\n\nfrom app.core.rbac_permissions import is_supported_permission
 
 
 class PermissionSummary(BaseModel):

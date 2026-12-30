@@ -49,8 +49,8 @@ def create_user_clinic_role_endpoint(
     db: Session = Depends(get_db),
     current_user=Depends(
         require_clinic_permission(
-            resource="user_clinic_role",
-            action="create",
+            resource="user_clinic_roles",
+            action="assign",
         )
     ),
 ):
@@ -130,7 +130,7 @@ def get_user_clinic_roles_endpoint(
     db: Session = Depends(get_db),
     current_user=Depends(
         require_clinic_permission(
-            resource="user_clinic_role",
+            resource="user_clinic_roles",
             action="read",
         )
     ),
@@ -172,7 +172,7 @@ def get_clinic_user_roles_endpoint(
     db: Session = Depends(get_db),
     current_user=Depends(
         require_clinic_permission(
-            resource="user_clinic_role",
+            resource="user_clinic_roles",
             action="read",
         )
     ),
@@ -203,8 +203,8 @@ def delete_user_clinic_role_endpoint(
     db: Session = Depends(get_db),
     current_user=Depends(
         require_clinic_permission(
-            resource="user_clinic_role",
-            action="delete",
+            resource="user_clinic_roles",
+            action="remove",
         )
     ),
 ):

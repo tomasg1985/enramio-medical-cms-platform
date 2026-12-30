@@ -11,7 +11,7 @@ from app.schemas.audit_logs_schema import AuditLogCreate
 
 from app.services.audit_log_service import create_audit_log
 
-from app.core.exceptions import (
+from app.core.rbac_permissions import is_supported_permission\n\nfrom app.core.exceptions import (
     PermissionNotFoundError,
     PermissionAlreadyExistsError,
 )
