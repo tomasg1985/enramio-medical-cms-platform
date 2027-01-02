@@ -16,23 +16,11 @@ if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
 
-# Producción permanece fuera del alcance de Alembic.
-if settings.db_name == "medical_cms":
+# Alembic solo puede operar sobre la base de pruebas.
+if settings.db_name != "medical_cms_test":
     raise RuntimeError(
-        "Alembic está deshabilitado para la base de producción."
-    )
-
-# Lista explícita de bases autorizadas.
-ALLOWED_DATABASES = {
-    "medical_cms_test",
-    "medical_cms_bootstrap_check_20261228",
-    "medical_cms_legacy_check_20261228_165527",
-    "medical_cms_restore_check_20261228",
-}
-
-if settings.db_name not in ALLOWED_DATABASES:
-    raise RuntimeError(
-        f"Base de datos no autorizada para Alembic: {settings.db_name}"
+        "Migraciones bloqueadas: Alembic solo puede operar "
+        "sobre medical_cms_test durante esta etapa."
     )
 
 
